@@ -1,0 +1,50 @@
+imports:
+    - { resource: well_known.yaml }
+
+well_known:
+    endpoints:
+        api-catalog:
+            enabled: true
+            mode: dynamic
+            fields:
+                anchor: https://first-site.example:443/.well-known/api-catalog
+                urls: [https://first-site.example/api]
+        matrix/client:
+            enabled: true
+            mode: dynamic
+            homeserver: https://matrix.first-site.example
+        oauth-authorization-server:
+            enabled: true
+            mode: dynamic
+            fields:
+                issuer: https://first-site.example/tenant/a/
+                authorization_endpoint: https://first-site.example/authorize
+                token_endpoint: https://first-site.example/token
+                response_types_supported: [code]
+        oauth-protected-resource:
+            enabled: true
+            mode: dynamic
+            fields:
+                resource: https://first-site.example/api
+        openid-configuration:
+            enabled: true
+            mode: dynamic
+            fields:
+                issuer: https://first-site.example/tenant/a/
+                authorization_endpoint: https://first-site.example/authorize
+                token_endpoint: https://first-site.example/token
+                response_types_supported: [code]
+                jwks_uri: https://first-site.example/keys
+                subject_types_supported: [public]
+                id_token_signing_alg_values_supported: [RS256]
+    hosts:
+        second.example:
+            endpoints:
+                oauth-authorization-server:
+                    enabled: true
+                    mode: dynamic
+                    fields:
+                        issuer: https://second.example
+                        authorization_endpoint: https://second.example/authorize
+                        token_endpoint: https://second.example/token
+                        response_types_supported: [code]

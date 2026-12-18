@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownBundle\Configuration;
+
+use Alianet\WellKnown\Configuration\AuthoringSchema;
+use Alianet\WellKnown\Http\Route;
+
+final class AuthoringOptions
+{
+    public const int VERSION = 1;
+
+    public const array DIRECTORIES = ['output_directory', 'state_directory'];
+
+    public const string DEFAULT_MODE = 'static';
+
+    public const bool DEFAULT_ENABLED = false;
+
+    public const array MODES = [
+        'static' => ['fields'],
+        'dynamic' => ['fields', 'provider', 'homeserver', 'identity_server', 'server'],
+        'redirect' => ['route', 'location'],
+        'external' => [],
+    ];
+
+    /** @return list<string> */
+    public static function scalarOptions(): array
+    {
+        return array_values(array_diff(array_unique(array_merge(...array_values(self::MODES))), ['fields']));
+    }
+
+    /** @return list<string> */
+    public static function dynamic(?Route $route): array
+    {
+        return match ($route) {
+            Route::WebFinger => ['provider'],
+            Route::MatrixClient => ['homeserver', 'identity_server'],
+            Route::MatrixServer => ['server'],
+            default => ['fields'],
+        };
+    }
+
+    /** @return array<string, mixed> Bundle endpoint authoring overlay for the Core catalog. */
+    public static function schema(): array
+    {
+        return [
+            'version' => self::VERSION,
+            'core' => AuthoringSchema::load()->catalog(),
+            'scope' => [
+                'root' => 'well_known',
+                'origin' => ['type' => 'string', 'requiredForTopLevelPublication' => true],
+                'validation_profile' => ['source' => 'core.profiles', 'defaultSource' => 'core.defaultProfile'],
+                'directories' => array_fill_keys(self::DIRECTORIES, 'string'),
+                'hosts' => 'Map from HTTPS authorities to scopes with directories and endpoints.',
+            ],
+            'defaultMode' => self::DEFAULT_MODE,
+            'defaultEnabled' => self::DEFAULT_ENABLED,
+            'optionTypes' => ['fields' => 'object'] + array_fill_keys(self::scalarOptions(), 'string'),
+            'fieldNormalization' => 'Use exact field keys in fields. Matrix dynamic and WebFinger use inline options.',
+            'optionsByMode' => self::MODES,
+            'dynamicInlineOptions' => [
+                Route::WebFinger->value => self::dynamic(Route::WebFinger),
+                Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
+                Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
+            ],
+            'enabledDynamicRequirements' => [
+                Route::WebFinger->value => [
+                    'required' => ['provider'],
+                    'description' => 'Service ID of a tagged WebFinger provider. Symfony resolves it at runtime.',
+                ],
+                Route::MatrixClient->value => ['required' => ['homeserver']],
+                Route::MatrixServer->value => ['required' => ['server']],
+            ],
+            'redirectRequirements' => [
+                'mutuallyExclusive' => self::MODES['redirect'],
+                'requiredWhenEnabled' => true,
+                'description' => 'Supply a location or Symfony route name. The resolved destination is assessed by Core.',
+            ],
+            'external' => 'Unmanaged ownership marker. Omit document and route options.',
+        ];
+    }
+}

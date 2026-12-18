@@ -1,0 +1,8 @@
+well_known:
+    hosts:
+        first-site.example:
+            endpoints:
+                change-password:
+                    enabled: true
+                    mode: redirect
+                    route: other_password

@@ -1,0 +1,52 @@
+parameters:
+    env(WELL_KNOWN_M1_FIXTURE_ENABLED): '1'
+    env(WELL_KNOWN_M1_FIXTURE_ORIGIN): 'https://first-site.example'
+
+services:
+    first.provider:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider
+        autoconfigure: true
+        arguments: ['https://first-site.example/profile']
+    second.provider:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider
+        tags: ['well_known.webfinger_provider']
+        arguments: ['https://second.example/profile']
+
+well_known:
+    origin: '%env(WELL_KNOWN_M1_FIXTURE_ORIGIN)%'
+    output_directory: '%kernel.project_dir%/public/first'
+    endpoints:
+        change-password:
+            enabled: '%env(bool:WELL_KNOWN_M1_FIXTURE_ENABLED)%'
+            mode: redirect
+            route: account_password
+        carddav:
+            mode: redirect
+            route: disabled_route
+        acme-challenge:
+            enabled: true
+            mode: external
+        matrix/server:
+            enabled: true
+            mode: dynamic
+            server: 'first-site.example:8448'
+        gpc.json:
+            enabled: true
+            fields:
+                gpc: true
+                lastUpdate: '2025-01-01'
+        webfinger:
+            enabled: true
+            mode: dynamic
+            provider: first.provider
+    hosts:
+        second.example:
+            endpoints:
+                change-password:
+                    enabled: true
+                    mode: redirect
+                    location: /settings/password
+                webfinger:
+                    enabled: true
+                    mode: dynamic
+                    provider: second.provider

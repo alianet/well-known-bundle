@@ -1,0 +1,391 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownBundle\Configuration;
+
+use Alianet\WellKnown\Capability\PublicationMode;
+use Alianet\WellKnown\Document\Configuration;
+use Alianet\WellKnown\Document\Document;
+use Alianet\WellKnown\Document\Standard;
+use Alianet\WellKnown\Document\ValidationProfile;
+use Alianet\WellKnown\Http\Endpoint;
+use Alianet\WellKnown\Http\EndpointResolver;
+use Alianet\WellKnown\Http\Origin;
+use Alianet\WellKnown\Http\Route;
+use Alianet\WellKnown\Http\WebFingerProvider;
+use Alianet\WellKnown\Publication\PublicationAssessment;
+use Alianet\WellKnown\Publication\PublicationAssessor;
+use DateTimeImmutable;
+use InvalidArgumentException;
+use Psr\Container\ContainerInterface;
+use Symfony\Component\Routing\Generator\UrlGenerator;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\RouterInterface;
+
+/**
+ * @phpstan-type Settings array{
+ *     enabled: bool,
+ *     mode: string,
+ *     fields?: array<array-key, mixed>,
+ *     route?: string,
+ *     location?: string,
+ *     provider?: string,
+ *     homeserver?: string,
+ *     identity_server?: string,
+ *     server?: string
+ * }
+ * @phpstan-type Scope array{output_directory?: string, state_directory?: string, endpoints?: array<string, Settings>}
+ * @phpstan-type Config array{
+ *     origin?: string,
+ *     validation_profile?: string,
+ *     output_directory?: string,
+ *     state_directory?: string,
+ *     endpoints?: array<string, Settings>,
+ *     hosts?: array<string, Scope>
+ * }
+ */
+final readonly class ConfiguredPublications
+{
+    /** @param Config $config */
+    public function __construct(
+        private array $config,
+        private ContainerInterface $providers,
+        private ?RouterInterface $router = null,
+    ) {}
+
+    public function validationProfile(): ValidationProfile
+    {
+        return ValidationProfile::from($this->config['validation_profile'] ?? ValidationProfile::Strict->value);
+    }
+
+    /**
+     * @return array<string, array{documents: Configuration, output_directory: ?string}> Indexed by configured origin.
+     */
+    public function staticPublications(): array
+    {
+        $publications = [];
+        foreach ($this->scopes() as $origin => $scope) {
+            $documents = Configuration::fromArray(['endpoints' => $this->staticEndpoints($scope)]);
+            $directory = $scope['output_directory'] ?? null;
+            if ($directory === '') {
+                throw new InvalidArgumentException('Expected a non-empty output directory.');
+            }
+
+            $publications[$origin] = [
+                'documents' => $documents,
+                'output_directory' => $directory,
+            ];
+        }
+
+        return $publications;
+    }
+
+    /** @return iterable<array{origin: string, id: string, mode: string, enabled: bool}> */
+    public function endpointSettings(): iterable
+    {
+        foreach ($this->scopes() as $origin => $scope) {
+            foreach ($scope['endpoints'] ?? [] as $id => $settings) {
+                yield [
+                    'origin' => $origin,
+                    'id' => $id,
+                    'mode' => $settings['mode'],
+                    'enabled' => $settings['enabled'],
+                ];
+            }
+        }
+    }
+
+    /** @return array<string, string> */
+    public function stateDirectories(): array
+    {
+        $directories = [];
+        foreach ($this->scopes() as $origin => $scope) {
+            if (!isset($scope['state_directory'])) {
+                continue;
+            }
+            $directories[$origin] = $scope['state_directory'];
+        }
+
+        return $directories;
+    }
+
+    /** @return iterable<array{string, PublicationAssessment}> */
+    public function assessments(?DateTimeImmutable $now = null): iterable
+    {
+        $now ??= new DateTimeImmutable();
+        $profile = $this->validationProfile();
+        foreach ($this->staticPublications() as $origin => $publication) {
+            foreach ($publication['documents']->documents as $document) {
+                yield [$origin, PublicationAssessor::document($document, $origin, PublicationMode::Static, $profile, $now)];
+            }
+        }
+
+        foreach ($this->httpSettings() as [$origin, $id, $settings]) {
+            yield [$origin, $this->assessHttp($origin, $id, $settings, $profile, $now)];
+        }
+    }
+
+    public function createResolver(): EndpointResolver
+    {
+        $hosts = [];
+        foreach ($this->httpSettings() as [$origin, $id, $settings]) {
+            $hosts[$origin][] = match ($settings['mode']) {
+                'redirect' => $this->redirect($id, $settings, $origin),
+                'dynamic' => $this->dynamic($id, $settings, $origin),
+                default => throw new InvalidArgumentException('Unknown publication mode.'),
+            };
+        }
+
+        return new EndpointResolver($hosts);
+    }
+
+    /** @return iterable<array{origin: string, path: string}> */
+    public function httpRoutes(): iterable
+    {
+        foreach ($this->httpSettings() as [$origin, $id, $settings]) {
+            $route = Route::tryFrom($id) ?? throw new InvalidArgumentException('Unknown HTTP endpoint.');
+            $path = match ($settings['mode']) {
+                'redirect' => $this->redirectPath($route),
+                'dynamic' => $this->dynamicPath($route, $id, $settings, $origin),
+                default => throw new InvalidArgumentException('Unknown publication mode.'),
+            };
+
+            yield ['origin' => $origin, 'path' => $path];
+        }
+    }
+
+    /** @param Settings $settings */
+    private function assessHttp(
+        string $origin,
+        string $id,
+        array $settings,
+        ValidationProfile $profile,
+        DateTimeImmutable $now,
+    ): PublicationAssessment {
+        $route = Route::tryFrom($id) ?? throw new InvalidArgumentException('Unknown HTTP endpoint.');
+        if ($settings['mode'] === 'redirect') {
+            $this->redirectPath($route);
+
+            return PublicationAssessor::route($route, $origin, $this->redirectLocation($settings, $origin), $profile);
+        }
+
+        if ($settings['mode'] !== 'dynamic' || $route->isRedirect()) {
+            throw new InvalidArgumentException('Unknown dynamic endpoint.');
+        }
+
+        self::assertDynamicOptions($route, $settings);
+        if ($route === Route::WebFinger) {
+            return $this->assessWebFinger($route, $settings['provider'] ?? '', $origin, $profile);
+        }
+
+        $document = $this->httpDocument($route, $settings);
+
+        return PublicationAssessor::document($document, $origin, PublicationMode::Dynamic, $profile, $now);
+    }
+
+    /** @param Settings $settings */
+    private function httpDocument(Route $route, array $settings): Document
+    {
+        return match ($route) {
+            Route::MatrixClient => Standard::MatrixClient->provide(self::matrixClientFields($settings)),
+            Route::MatrixServer => Standard::MatrixServer->provide(['server' => $settings['server'] ?? '']),
+            default => $this->document($route->value, $settings),
+        };
+    }
+
+    private function assessWebFinger(
+        Route $route,
+        string $provider,
+        string $origin,
+        ValidationProfile $profile,
+    ): PublicationAssessment {
+        if (!$this->providers->has($provider)) {
+            throw new InvalidArgumentException('Expected a tagged WebFinger provider service.');
+        }
+
+        return PublicationAssessor::route($route, $origin, profile: $profile);
+    }
+
+    /** @param Settings $settings */
+    private function dynamicPath(Route $route, string $id, array $settings, string $origin): string
+    {
+        return match ($route) {
+            Route::WebFinger, Route::MatrixClient, Route::MatrixServer => '/.well-known/' . $route->value,
+            default => (Standard::tryFrom($id) ?? throw new InvalidArgumentException('Unknown document.'))
+                ->publicationPath($this->document($id, $settings), $origin, $this->validationProfile()),
+        };
+    }
+
+    /** @return iterable<array{string, string, Settings}> */
+    private function httpSettings(): iterable
+    {
+        foreach ($this->scopes() as $origin => $scope) {
+            foreach ($scope['endpoints'] ?? [] as $id => $settings) {
+                if (!$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)) {
+                    continue;
+                }
+
+                yield [$origin, $id, $settings];
+            }
+        }
+    }
+
+    private function redirectPath(Route $route): string
+    {
+        if (!$route->isRedirect()) {
+            throw new InvalidArgumentException('Unknown redirect endpoint.');
+        }
+
+        return '/.well-known/' . $route->value;
+    }
+
+    /** @return array<string, Scope> */
+    private function scopes(): array
+    {
+        $scopes = [];
+        $origin = $this->config['origin'] ?? null;
+        if ($origin !== null) {
+            $scopes[$origin] = $this->config;
+        } elseif (
+            array_intersect_key($this->config, ['output_directory' => true, 'state_directory' => true]) !== []
+            || ($this->config['endpoints'] ?? []) !== []
+        ) {
+            throw new InvalidArgumentException('Top-level publication configuration requires an origin.');
+        }
+        foreach ($this->config['hosts'] ?? [] as $host => $scope) {
+            $hostOrigin = 'https://' . $host;
+            if (isset($scopes[$hostOrigin])) {
+                throw new InvalidArgumentException('Duplicate publication origin.');
+            }
+            $scopes[$hostOrigin] = $scope;
+        }
+
+        // Reuse the public core origin checks even for static-only scopes.
+        new EndpointResolver(array_fill_keys(array_keys($scopes), []));
+
+        return $scopes;
+    }
+
+    /**
+     * @param Scope $scope
+     * @return array<string, array<array-key, mixed>>
+     */
+    private function staticEndpoints(array $scope): array
+    {
+        $endpoints = [];
+        foreach ($scope['endpoints'] ?? [] as $id => $settings) {
+            if ($settings['mode'] !== 'static') {
+                continue;
+            }
+            $endpoints[$id] = ['enabled' => $settings['enabled'], 'mode' => 'static'] + ($settings['fields'] ?? []);
+        }
+
+        return $endpoints;
+    }
+
+    /** @param Settings $settings */
+    private function redirect(string $id, array $settings, string $origin): Endpoint
+    {
+        $route = Route::tryFrom($id) ?? throw new InvalidArgumentException('Unknown redirect endpoint.');
+        return Endpoint::redirect($route, $this->redirectLocation($settings, $origin), $this->validationProfile());
+    }
+
+    /** @param Settings $settings */
+    private function redirectLocation(array $settings, string $origin): string
+    {
+        return isset($settings['route'])
+            ? $this->generateLocation($settings['route'], $origin)
+            : ($settings['location'] ?? throw new InvalidArgumentException('A redirect requires route or location.'));
+    }
+
+    private function generateLocation(string $route, string $origin): string
+    {
+        $router = $this->router ?? throw new InvalidArgumentException('Symfony route targets require a router.');
+        $parsed = Origin::fromString($origin);
+        $context = new RequestContext(
+            host: $parsed->host,
+            scheme: $parsed->scheme,
+            httpPort: $parsed->scheme === 'http' ? $parsed->port : 80,
+            httpsPort: $parsed->scheme === 'https' ? $parsed->port : 443,
+        );
+        $generator = new UrlGenerator($router->getRouteCollection(), $context);
+        $location = $generator->generate($route, [], UrlGenerator::ABSOLUTE_PATH);
+        if (!str_starts_with($location, '/') || str_starts_with($location, '//')) {
+            throw new InvalidArgumentException('A Symfony route target must use the configured origin.');
+        }
+
+        return $location;
+    }
+
+    /** @param Settings $settings */
+    private function dynamic(string $id, array $settings, string $origin): Endpoint
+    {
+        $route = Route::tryFrom($id);
+        self::assertDynamicOptions($route, $settings);
+
+        $profile = $this->validationProfile();
+
+        return match ($route) {
+            Route::WebFinger => Endpoint::webFinger($this->provider($settings['provider'] ?? ''), $profile),
+            Route::MatrixClient => self::matrixClient($settings, $profile),
+            Route::MatrixServer => Endpoint::matrixServer($settings['server'] ?? '', $profile),
+            default => Endpoint::discovery($this->document($id, $settings), $origin, $profile),
+        };
+    }
+
+    /** @param Settings $settings */
+    private static function assertDynamicOptions(?Route $route, array $settings): void
+    {
+        $options = AuthoringOptions::dynamic($route);
+        $configuredOptions = array_diff_key($settings, ['enabled' => true, 'mode' => true]);
+        if (($configuredOptions['fields'] ?? null) === []) {
+            unset($configuredOptions['fields']);
+        }
+        if (array_diff(array_keys($configuredOptions), $options) !== []) {
+            throw new InvalidArgumentException('Dynamic options do not match the endpoint.');
+        }
+    }
+
+    /** @param Settings $settings */
+    private static function matrixClient(array $settings, ValidationProfile $profile): Endpoint
+    {
+        $fields = self::matrixClientFields($settings);
+
+        return Endpoint::matrixClient($fields['homeserver'], $fields['identity_server'] ?? null, $profile);
+    }
+
+    /**
+     * @param Settings $settings
+     * @return array{homeserver: string, identity_server?: string}
+     */
+    private static function matrixClientFields(array $settings): array
+    {
+        $fields = ['homeserver' => $settings['homeserver'] ?? ''];
+        if (isset($settings['identity_server'])) {
+            $fields['identity_server'] = $settings['identity_server'];
+        }
+
+        return $fields;
+    }
+
+    /** @param Settings $settings */
+    private function document(string $id, array $settings): Document
+    {
+        $config = Configuration::fromArray([
+            'endpoints' => [$id => ['enabled' => true] + ($settings['fields'] ?? [])],
+        ]);
+
+        return $config->documents[$id] ?? throw new InvalidArgumentException('Unknown dynamic endpoint.');
+    }
+
+    private function provider(string $id): WebFingerProvider
+    {
+        $provider = $this->providers->has($id) ? $this->providers->get($id) : null;
+        if (!$provider instanceof WebFingerProvider) {
+            throw new InvalidArgumentException('Expected a tagged WebFinger provider service.');
+        }
+
+        return $provider;
+    }
+}

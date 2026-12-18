@@ -1,0 +1,26 @@
+framework:
+    trusted_hosts: ['^localhost$']
+    trusted_proxies: '192.0.2.1'
+    trusted_headers: ['x-forwarded-host', 'x-forwarded-port', 'x-forwarded-proto']
+
+well_known:
+    origin: '%env(WELL_KNOWN_ORIGIN)%'
+    endpoints:
+        apple-app-site-association:
+            enabled: true
+            mode: dynamic
+            fields:
+                webcredentials:
+                    apps: ['ABCDE12345.com.example.test']
+        caldav:
+            enabled: true
+            mode: redirect
+            location: /servlet/caldav
+
+when@dev:
+    well_known:
+        validation_profile: development
+
+when@test:
+    well_known:
+        validation_profile: testing

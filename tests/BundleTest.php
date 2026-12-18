@@ -1,0 +1,463 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownBundle\Tests;
+
+use Alianet\WellKnown\Document\InvalidDocument;
+use Alianet\WellKnown\Http\EndpointContext;
+use Alianet\WellKnown\StaticPublishing\PublicationPlan;
+use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
+use Alianet\WellKnownBundle\Tests\Fixtures\TestKernel;
+use Alianet\WellKnownBundle\WellKnownBundle;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\CacheWarmer\WarmableInterface;
+use Symfony\Component\Routing\RouterInterface;
+
+final class BundleTest extends TestCase
+{
+    /** @return iterable<string, array{array{}|null}> */
+    public static function inactiveConfigurations(): iterable
+    {
+        yield 'configuration omitted' => [null];
+        yield 'empty configuration' => [[]];
+    }
+
+    /** @param array{}|null $configuration */
+    #[DataProvider('inactiveConfigurations')]
+    public function testApplicationBootsWithoutPublishingResources(?array $configuration): void
+    {
+        $this->withApplication($configuration, static function (TestKernel $kernel, string $directory): void {
+            $kernel->boot();
+
+            self::assertInstanceOf(WellKnownBundle::class, $kernel->getBundle('WellKnownBundle'));
+            $router = $kernel->getContainer()->get('router');
+            self::assertInstanceOf(RouterInterface::class, $router);
+            self::assertCount(0, $router->getRouteCollection());
+
+            foreach (['security.txt', 'acme-challenge/token', 'unknown'] as $path) {
+                $response = $kernel->handle(Request::create('/.well-known/' . $path));
+                self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+            }
+
+            self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testApplicationRejectsUnsupportedConfiguration(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('routes');
+
+        $this->withApplication(['routes' => []], static function (TestKernel $kernel): void {
+            $kernel->boot();
+        });
+    }
+
+    public function testYamlResolvesParametersAndKeepsDomainsIsolated(): void
+    {
+        $fixture = __DIR__ . '/Fixtures/well_known.yaml';
+        $this->withApplication($fixture, static function (TestKernel $kernel, string $directory): void {
+            $kernel->boot();
+            $service = $kernel->getContainer()->get('test.well_known');
+            self::assertInstanceOf(ConfiguredPublications::class, $service);
+
+            $static = $service->staticPublications();
+            self::assertSame($directory . '/public/first', $static['https://first-site.example']['output_directory']);
+            self::assertSame(
+                ['gpc' => true, 'lastUpdate' => '2025-01-01'],
+                $static['https://first-site.example']['documents']->documents['gpc.json']->fields,
+            );
+            self::assertSame([], $static['https://second.example']['documents']->documents);
+            $plan = PublicationPlan::fromConfiguration(
+                $static['https://first-site.example']['documents'],
+                'https://first-site.example',
+            );
+            self::assertArrayHasKey('.well-known/gpc.json', $plan->files);
+            self::assertDirectoryDoesNotExist($directory . '/public/first');
+
+            $resolver = $service->createResolver();
+            $first = 'https://first-site.example';
+            $second = 'https://second.example';
+            $path = '/.well-known/change-password';
+            $firstRedirect = $resolver->resolve(new EndpointContext($first, 'GET', $path));
+            $secondRedirect = $resolver->resolve(new EndpointContext($second, 'GET', $path));
+            self::assertSame(['/account/password'], $firstRedirect?->headers['Location']);
+            self::assertSame(['/settings/password'], $secondRedirect?->headers['Location']);
+            self::assertNull($resolver->resolve(new EndpointContext('https://unknown.example', 'GET', $path)));
+            self::assertNull($resolver->resolve(new EndpointContext($second, 'GET', '/.well-known/matrix/server')));
+            $matrix = $resolver->resolve(new EndpointContext($first, 'GET', '/.well-known/matrix/server'));
+            self::assertSame('{"m.server":"first-site.example:8448"}', $matrix?->body);
+            self::assertNull($resolver->resolve(new EndpointContext($first, 'GET', '/.well-known/carddav')));
+            self::assertNull(
+                $resolver->resolve(new EndpointContext($first, 'GET', '/.well-known/acme-challenge/token')),
+            );
+            self::assertNull($resolver->resolve(new EndpointContext($first, 'GET', '/.well-known/gpc.json')));
+
+            $query = 'resource=acct%3Aalice%40example.com';
+            $firstRecord = $resolver->resolve(new EndpointContext($first, 'GET', '/.well-known/webfinger', $query));
+            $secondRecord = $resolver->resolve(new EndpointContext($second, 'GET', '/.well-known/webfinger', $query));
+            self::assertStringContainsString('https://first-site.example/profile', $firstRecord->body ?? '');
+            self::assertStringContainsString('https://second.example/profile', $secondRecord->body ?? '');
+            self::assertStringNotContainsString('second.example', $firstRecord->body ?? '');
+        });
+    }
+
+    public function testUnknownProviderIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('tagged WebFinger provider');
+
+        $this->withApplication([
+            'hosts' => ['example.com' => ['endpoints' => [
+                'webfinger' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown.provider'],
+            ]]],
+        ], static function (TestKernel $kernel): void {
+            $kernel->boot();
+            $service = $kernel->getContainer()->get('test.well_known');
+            self::assertInstanceOf(ConfiguredPublications::class, $service);
+            $service->createResolver();
+        });
+    }
+
+    public function testRouteTargetOnAnotherDomainIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('configured origin');
+
+        $this->withApplication(__DIR__ . '/Fixtures/cross_host.yaml', static function (TestKernel $kernel): void {
+            $kernel->boot();
+            $service = $kernel->getContainer()->get('test.well_known');
+            self::assertInstanceOf(ConfiguredPublications::class, $service);
+            $service->createResolver();
+        });
+    }
+
+    public function testExpiredSecurityTxtDoesNotBreakOtherRoutes(): void
+    {
+        $this->withApplication([
+            'origin' => 'https://example.com',
+            'endpoints' => [
+                'security.txt' => ['enabled' => true, 'mode' => 'dynamic', 'fields' => [
+                    'contact' => ['mailto:security@example.com'],
+                    'expires' => '2000-01-01T00:00:00Z',
+                ]],
+                'gpc.json' => ['enabled' => true, 'mode' => 'dynamic', 'fields' => [
+                    'gpc' => true,
+                    'lastUpdate' => '2025-01-01',
+                ]],
+            ],
+        ], static function (TestKernel $kernel): void {
+            foreach (['GET', 'HEAD'] as $method) {
+                $response = $kernel->handle(Request::create('https://example.com/.well-known/security.txt', $method));
+                self::assertSame(503, $response->getStatusCode());
+                self::assertSame('', $response->getContent());
+                self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+            }
+
+            $response = $kernel->handle(Request::create('https://example.com/.well-known/gpc.json'));
+            self::assertSame(200, $response->getStatusCode());
+        });
+    }
+
+    public function testWarmRoutingServesCoreHttpResults(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/http.yaml', static function (TestKernel $kernel): void {
+            $kernel->boot();
+            $router = $kernel->getContainer()->get('router');
+            self::assertInstanceOf(WarmableInterface::class, $router);
+            $router->warmUp($kernel->getCacheDir());
+            self::assertFileExists($kernel->getCacheDir() . '/url_matching_routes.php');
+            self::assertFileExists($kernel->getCacheDir() . '/url_generating_routes.php');
+            $kernel->shutdown();
+            $kernel->boot();
+
+            $origin = 'https://first-site.example';
+            $webFinger = $origin . '/.well-known/webfinger';
+            $query = '?resource=acct:alice+tag@example.com&rel=profile-page&rel=other';
+            $get = $kernel->handle(Request::create($webFinger . $query));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('*', $get->headers->get('Access-Control-Allow-Origin'));
+            self::assertSame('application/jrd+json', $get->headers->get('Content-Type'));
+            self::assertStringContainsString('acct:alice+tag@example.com', (string) $get->getContent());
+            self::assertStringContainsString('https://first-site.example/profile', (string) $get->getContent());
+
+            $head = $kernel->handle(Request::create($webFinger . $query, 'HEAD'));
+            self::assertSame(200, $head->getStatusCode());
+            self::assertSame('', $head->getContent());
+            self::assertSame($get->headers->get('Content-Type'), $head->headers->get('Content-Type'));
+            self::assertSame($get->headers->get('Cache-Control'), $head->headers->get('Cache-Control'));
+            self::assertSame('*', $head->headers->get('Access-Control-Allow-Origin'));
+
+            $duplicate = $kernel->handle(Request::create($webFinger . $query . '&resource=acct:other@example.com'));
+            self::assertSame(400, $duplicate->getStatusCode());
+            $post = $kernel->handle(Request::create($webFinger, 'POST'));
+            self::assertSame(405, $post->getStatusCode());
+            self::assertSame('GET, HEAD', $post->headers->get('Allow'));
+            self::assertSame('*', $post->headers->get('Access-Control-Allow-Origin'));
+
+            $second = $kernel->handle(Request::create('https://second.example/.well-known/webfinger' . $query));
+            self::assertSame(200, $second->getStatusCode());
+            self::assertStringContainsString('https://second.example/profile', (string) $second->getContent());
+
+            $catalog = $origin . '/.well-known/api-catalog';
+            $link = '<https://first-site.example:443/.well-known/api-catalog>; rel="api-catalog"';
+            foreach (['GET', 'HEAD'] as $method) {
+                $response = $kernel->handle(Request::create($catalog, $method));
+                self::assertSame(200, $response->getStatusCode());
+                self::assertSame($link, $response->headers->get('Link'));
+                self::assertSame(
+                    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+                    $response->headers->get('Content-Type'),
+                );
+                self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+                if ($method === 'HEAD') {
+                    self::assertSame('', $response->getContent());
+                } else {
+                    self::assertStringContainsString('https://first-site.example/api', (string) $response->getContent());
+                }
+            }
+
+            $matrix = $kernel->handle(Request::create($origin . '/.well-known/matrix/client', 'OPTIONS'));
+            self::assertSame(204, $matrix->getStatusCode());
+            self::assertSame('', $matrix->getContent());
+            self::assertSame('*', $matrix->headers->get('Access-Control-Allow-Origin'));
+            self::assertSame('GET, HEAD, OPTIONS', $matrix->headers->get('Access-Control-Allow-Methods'));
+
+            $redirect = $kernel->handle(Request::create($origin . '/.well-known/change-password'));
+            self::assertSame(302, $redirect->getStatusCode());
+            self::assertSame('/account/password', $redirect->headers->get('Location'));
+        }, debug: false);
+    }
+
+    public function testOnlyConfiguredPathsMatchAndApplicationRoutesWin(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/http.yaml', static function (TestKernel $kernel): void {
+            $origin = 'https://first-site.example';
+            $documents = [
+                $origin . '/.well-known/oauth-authorization-server/tenant/a' => $origin . '/tenant/a/',
+                $origin . '/tenant/a/.well-known/openid-configuration' => $origin . '/tenant/a/',
+                $origin . '/.well-known/oauth-protected-resource/api' => $origin . '/api',
+                'https://second.example/.well-known/oauth-authorization-server' => 'https://second.example',
+            ];
+            foreach ($documents as $uri => $identifier) {
+                $response = $kernel->handle(Request::create($uri));
+                self::assertSame(200, $response->getStatusCode(), $uri);
+                self::assertStringContainsString('"' . $identifier . '"', (string) $response->getContent());
+            }
+
+            foreach (['matrix/server', 'acme-challenge/application-token'] as $path) {
+                $response = $kernel->handle(Request::create($origin . '/.well-known/' . $path));
+                self::assertSame(200, $response->getStatusCode());
+                self::assertSame('application route', $response->getContent());
+            }
+
+            $unmatched = [
+                $origin . '/.well-known/acme-challenge/other-token',
+                $origin . '/.well-known/gpc.json',
+                $origin . '/.well-known/carddav',
+                $origin . '/.well-known/oauth-authorization-server',
+                $origin . '/.well-known/oauth-authorization-server/tenant%2Fa',
+                $origin . '/.well-known/oauth-protected-resource/other',
+                $origin . '/.well-known/openid-configuration/tenant/a',
+                'https://second.example/.well-known/matrix/client',
+                'https://first-site.example.untrusted.test/.well-known/webfinger',
+                'https://first-site.example:8443/.well-known/webfinger',
+                'http://first-site.example/.well-known/webfinger',
+            ];
+            foreach ($unmatched as $uri) {
+                self::assertSame(404, $kernel->handle(Request::create($uri))->getStatusCode(), $uri);
+            }
+        });
+    }
+
+    public function testDisabledHostEndpointDoesNotInheritAnEnabledRedirect(): void
+    {
+        $this->withApplication([
+            'origin' => 'https://first-site.example',
+            'endpoints' => [
+                'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/account/password'],
+            ],
+            'hosts' => [
+                'second.example' => ['endpoints' => ['change-password' => ['mode' => 'redirect']]],
+            ],
+        ], static function (TestKernel $kernel): void {
+            $path = '/.well-known/change-password';
+            $first = $kernel->handle(Request::create('https://first-site.example' . $path));
+            self::assertSame(Response::HTTP_FOUND, $first->getStatusCode());
+            self::assertSame('/account/password', $first->headers->get('Location'));
+
+            $second = $kernel->handle(Request::create('https://second.example' . $path));
+            self::assertSame(Response::HTTP_NOT_FOUND, $second->getStatusCode());
+            self::assertFalse($second->headers->has('Location'));
+        }, debug: false);
+    }
+
+    public function testIpv6KernelRoutingUsesCoreOriginIdentity(): void
+    {
+        $previousProxies = Request::getTrustedProxies();
+        $previousHeaders = Request::getTrustedHeaderSet() & 63;
+        try {
+            Request::setTrustedProxies(['192.0.2.1'], Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
+            foreach ([true, false] as $debug) {
+                foreach (['http', 'https'] as $scheme) {
+                    $defaultPort = $scheme === 'https' ? 443 : 80;
+                    $expanded = '[2001:0db8:0000:0000:0000:0000:0000:0001]';
+                    $this->withApplication([
+                        'validation_profile' => 'development',
+                        'origin' => $scheme . '://' . $expanded . ':' . $defaultPort,
+                        'endpoints' => [
+                            'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/first'],
+                        ],
+                        'hosts' => [
+                            '[2001:db8::2]' => ['endpoints' => [
+                                'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/second'],
+                            ]],
+                            '[2001:db8::1]:8443' => ['endpoints' => [
+                                'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/port'],
+                            ]],
+                            '[2001:db8::3]' => ['endpoints' => [
+                                'change-password' => ['mode' => 'redirect'],
+                            ]],
+                        ],
+                    ], static function (TestKernel $kernel) use ($scheme, $defaultPort, $expanded): void {
+                        $path = '/.well-known/change-password';
+                        foreach ([$expanded, '[2001:db8::1]', '[2001:DB8::1]:' . $defaultPort] as $host) {
+                            $response = $kernel->handle(Request::create($scheme . '://' . $host . $path));
+                            self::assertSame(302, $response->getStatusCode());
+                            self::assertSame('/first', $response->headers->get('Location'));
+                        }
+                        foreach (['[2001:0db8:0:0:0:0:0:2]' => '/second', '[2001:db8::1]:8443' => '/port'] as $host => $location) {
+                            $response = $kernel->handle(Request::create('https://' . $host . $path));
+                            self::assertSame(302, $response->getStatusCode());
+                            self::assertSame($location, $response->headers->get('Location'));
+                        }
+                        foreach ([$scheme . '://[2001:db8::4]', 'https://[2001:db8::3]', $scheme . '://[2001:db8::1]:8080', 'https://unknown.example', 'https://192.0.2.4'] as $origin) {
+                            $response = $kernel->handle(Request::create($origin . $path));
+                            self::assertSame(404, $response->getStatusCode(), $origin);
+                            self::assertFalse($response->headers->has('Location'));
+                        }
+                        self::assertSame(404, $kernel->handle(Request::create($scheme . '://[2001:db8::1]/.well-known/gpc.json'))->getStatusCode());
+                        $forwarded = [
+                            'HTTP_X_FORWARDED_HOST' => '[2001:db8::1]',
+                            'HTTP_X_FORWARDED_PROTO' => $scheme,
+                            'HTTP_X_FORWARDED_PORT' => (string) $defaultPort,
+                        ];
+                        foreach (['192.0.2.1' => 302, '192.0.2.2' => 404] as $remote => $status) {
+                            $request = Request::create('https://backend.test' . $path, server: $forwarded + ['REMOTE_ADDR' => $remote]);
+                            self::assertSame($status, $kernel->handle($request)->getStatusCode());
+                        }
+                    }, debug: $debug);
+                }
+            }
+        } finally {
+            Request::setTrustedProxies($previousProxies, $previousHeaders);
+        }
+    }
+
+    public function testEnvironmentProfileAndTrustedProxyOriginSelection(): void
+    {
+        $previousOrigin = $_SERVER['WELL_KNOWN_ORIGIN'] ?? null;
+        $previousProxies = Request::getTrustedProxies();
+        $previousHeaders = Request::getTrustedHeaderSet() & 63;
+        $previousHosts = Request::getTrustedHosts();
+        $_SERVER['WELL_KNOWN_ORIGIN'] = 'http://localhost:8085';
+
+        try {
+            $fixture = __DIR__ . '/Fixtures/local_origins.yaml';
+            foreach (['dev', 'test'] as $environment) {
+                $this->withApplication($fixture, static function (TestKernel $kernel): void {
+                    $path = '/.well-known/apple-app-site-association';
+                    $origin = 'http://localhost:8085';
+                    self::assertSame(200, $kernel->handle(Request::create($origin . $path))->getStatusCode());
+                    $caldav = '/.well-known/caldav';
+                    $redirect = $kernel->handle(Request::create($origin . $caldav, 'PROPFIND'));
+                    self::assertSame(307, $redirect->getStatusCode());
+                    self::assertSame('/servlet/caldav', $redirect->headers->get('Location'));
+                    self::assertTrue($redirect->headers->hasCacheControlDirective('no-cache'));
+                    self::assertSame('', $redirect->getContent());
+                    $wrongPort = Request::create('http://localhost:8086' . $caldav, 'PROPFIND');
+                    self::assertSame(404, $kernel->handle($wrongPort)->getStatusCode());
+                    self::assertSame(
+                        404,
+                        $kernel->handle(Request::create('http://localhost:8086' . $path))->getStatusCode(),
+                    );
+                    $injected = Request::create($origin . $path);
+                    $injected->headers->set('Host', 'localhost@evil.test');
+                    self::assertSame(400, $kernel->handle($injected)->getStatusCode());
+                    $forwarded = [
+                        'HTTP_X_FORWARDED_HOST' => 'localhost',
+                        'HTTP_X_FORWARDED_PORT' => '8085',
+                        'HTTP_X_FORWARDED_PROTO' => 'http',
+                    ];
+                    $url = 'https://localhost' . $path;
+                    $spoof = Request::create($url, server: $forwarded + ['REMOTE_ADDR' => '192.0.2.2']);
+                    self::assertSame(404, $kernel->handle($spoof)->getStatusCode());
+                    $backend = 'https://backend.test' . $path;
+                    $hostSpoof = Request::create($backend, server: $forwarded + ['REMOTE_ADDR' => '192.0.2.2']);
+                    self::assertSame(400, $kernel->handle($hostSpoof)->getStatusCode());
+                    $proxy = Request::create($backend, server: $forwarded + ['REMOTE_ADDR' => '192.0.2.1']);
+                    self::assertSame(200, $kernel->handle($proxy)->getStatusCode());
+                    $otherPort = Request::create($backend, server: [
+                        'HTTP_X_FORWARDED_PORT' => '8086',
+                        'REMOTE_ADDR' => '192.0.2.1',
+                    ] + $forwarded);
+                    self::assertSame(404, $kernel->handle($otherPort)->getStatusCode());
+                }, environment: $environment);
+            }
+
+            $this->expectException(InvalidDocument::class);
+            $this->withApplication($fixture, static function (TestKernel $kernel): void {
+                $kernel->boot();
+                $publications = $kernel->getContainer()->get('test.well_known');
+                self::assertInstanceOf(ConfiguredPublications::class, $publications);
+                $publications->createResolver();
+            }, debug: false, environment: 'prod');
+        } finally {
+            if ($previousOrigin === null) {
+                unset($_SERVER['WELL_KNOWN_ORIGIN']);
+            } else {
+                $_SERVER['WELL_KNOWN_ORIGIN'] = $previousOrigin;
+            }
+            Request::setTrustedProxies($previousProxies, $previousHeaders);
+            Request::setTrustedHosts($previousHosts);
+        }
+    }
+
+    /**
+     * @param array<string, mixed>|string|null $configuration
+     * @param callable(TestKernel, string): void $test
+     */
+    private function withApplication(
+        array|string|null $configuration,
+        callable $test,
+        bool $debug = true,
+        string $environment = 'test',
+    ): void {
+        $filesystem = new Filesystem();
+        $directory = sys_get_temp_dir() . '/well-known-bundle-' . bin2hex(random_bytes(12));
+        $filesystem->mkdir($directory . '/public');
+        $kernel = new TestKernel($directory, $configuration, $debug, $environment);
+        $previousHandler = set_exception_handler(null);
+        restore_exception_handler();
+
+        try {
+            $test($kernel, $directory);
+        } finally {
+            $kernel->shutdown();
+            // Some FrameworkBundle versions register a process-wide exception handler on boot.
+            $currentHandler = set_exception_handler(null);
+            restore_exception_handler();
+            if ($currentHandler !== $previousHandler) {
+                restore_exception_handler();
+            }
+            $filesystem->remove($directory);
+        }
+    }
+}

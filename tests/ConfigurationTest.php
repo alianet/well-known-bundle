@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownBundle\Tests;
+
+use Alianet\WellKnown\Http\EndpointContext;
+use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
+use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
+use Alianet\WellKnownBundle\DependencyInjection\Configuration;
+use InvalidArgumentException;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\DependencyInjection\Container;
+
+final class ConfigurationTest extends TestCase
+{
+    public function testEmptyConfiguration(): void
+    {
+        $processor = new Processor();
+        $configuration = new Configuration();
+
+        $expected = ['validation_profile' => 'strict', 'endpoints' => [], 'hosts' => []];
+        self::assertSame($expected, $processor->processConfiguration($configuration, []));
+        self::assertSame($expected, $processor->processConfiguration($configuration, [[]]));
+    }
+
+    public function testRouteAuthoringOptionsUseTheBundleTreeModes(): void
+    {
+        $schema = AuthoringOptions::schema();
+        self::assertSame([
+            'webfinger' => ['provider'],
+            'matrix/client' => ['homeserver', 'identity_server'],
+            'matrix/server' => ['server'],
+        ], $schema['dynamicInlineOptions']);
+        $processor = new Processor();
+        $settings = ['mode' => 'dynamic', 'provider' => 'example.provider'];
+        /** @var array{origin: string, endpoints: array<string, array{mode: string, enabled: bool, provider: string}>} $normalized */
+        $normalized = $processor->processConfiguration(new Configuration(), [
+            ['origin' => 'https://example.net', 'endpoints' => ['webfinger' => $settings]],
+        ]);
+        self::assertSame(false, $normalized['endpoints']['webfinger']['enabled']);
+        self::assertSame('example.provider', $normalized['endpoints']['webfinger']['provider']);
+        $publications = new ConfiguredPublications($normalized, new Container());
+        self::assertSame([], iterator_to_array($publications->httpRoutes()));
+    }
+
+    public function testMatrixDynamicPublicationUsesTheConfiguredProfile(): void
+    {
+        $origin = 'http://matrix:8080';
+        $config = [
+            'origin' => $origin,
+            'endpoints' => ['matrix/server' => [
+                'enabled' => true,
+                'mode' => 'dynamic',
+                'server' => 'matrix:8448',
+            ]],
+        ];
+
+        $preview = new ConfiguredPublications($config + ['validation_profile' => 'testing'], new Container());
+        $resolver = $preview->createResolver();
+        $path = '/.well-known/matrix/server';
+
+        self::assertSame('{"m.server":"matrix:8448"}', $resolver->resolve(
+            new EndpointContext($origin, 'GET', $path),
+        )?->body);
+        self::assertNull($resolver->resolve(new EndpointContext('https://matrix:8080', 'GET', $path)));
+
+        $this->expectException(InvalidArgumentException::class);
+        (new ConfiguredPublications($config, new Container()))->createResolver();
+    }
+
+    public function testEquivalentIpv6ScopesAreRejectedEvenWithoutHttpRoutes(): void
+    {
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://[2001:0DB8:0:0:0:0:0:1]',
+            'hosts' => ['[2001:db8::1]:443' => []],
+        ], new Container());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Duplicate publication origin.');
+        $publications->staticPublications();
+    }
+
+    public function testUnknownOptionIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('enabled');
+
+        (new Processor())->processConfiguration(new Configuration(), [['enabled' => true]]);
+    }
+
+    public function testScalarConfigurationIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('well_known');
+
+        (new Processor())->processConfiguration(new Configuration(), ['invalid']);
+    }
+
+    public function testEndpointsDefaultToDisabled(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['hosts' => [
+            'first-site.example' => ['endpoints' => ['change-password' => ['mode' => 'redirect']]],
+            'second-site.example' => ['endpoints' => ['gpc.json' => []]],
+        ]]]);
+
+        self::assertEquals([
+            'validation_profile' => 'strict',
+            'endpoints' => [],
+            'hosts' => [
+                'first-site.example' => [
+                    'endpoints' => ['change-password' => ['mode' => 'redirect', 'enabled' => false, 'fields' => []]],
+                ],
+                'second-site.example' => [
+                    'endpoints' => ['gpc.json' => ['enabled' => false, 'mode' => 'static', 'fields' => []]],
+                ],
+            ],
+        ], $config);
+    }
+
+    public function testRouteAndLocationAreMutuallyExclusive(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('either route or location');
+
+        (new Processor())->processConfiguration(new Configuration(), [['endpoints' => [
+            'change-password' => ['mode' => 'redirect', 'route' => 'password', 'location' => '/password'],
+        ]]]);
+    }
+
+    public function testUnknownOptionInsideHostEndpointIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('locaton');
+
+        (new Processor())->processConfiguration(new Configuration(), [['hosts' => [
+            'first-site.example' => ['endpoints' => [
+                'change-password' => ['mode' => 'redirect', 'locaton' => '/password'],
+            ]],
+        ]]]);
+    }
+}
