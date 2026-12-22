@@ -1,0 +1,16 @@
+services:
+    app.ni:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\NiApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://data.example
+    endpoints:
+        ni: { enabled: true, mode: dynamic, provider: app.ni }
+    hosts:
+        redirect.example:
+            endpoints:
+                ni: { enabled: true, mode: redirect, location: /objects }
+        external.example:
+            endpoints:
+                ni: { enabled: true, mode: external }

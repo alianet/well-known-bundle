@@ -20,6 +20,7 @@ use Alianet\WellKnownBundle\Tests\Fixtures\GenidApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\HobaApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\IdpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\LookingGlassApplication;
+use Alianet\WellKnownBundle\Tests\Fixtures\NiApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
@@ -77,7 +78,7 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est', 'genid', 'idp-proxy'], true) && $mode === PublicationMode::Redirect
+                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est', 'genid', 'ni', 'idp-proxy'], true) && $mode === PublicationMode::Redirect
                         ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
                         : $settings;
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
@@ -136,9 +137,9 @@ final class ResourceCatalogTest extends TestCase
                         self::assertSame([['origin' => $origin . ':443', 'path' => $path]], $routes);
                         $resolver = $publications->createServiceResolver();
                         self::assertNotNull($resolver);
-                    } elseif ($id === 'genid') {
+                    } elseif ($id === 'genid' || $id === 'ni') {
                         self::assertSame([['origin' => $origin . ':443', 'path' => $path]], $routes);
-                        $path = str_replace('{id}', 'node', $path);
+                        $path = str_replace(['{id}', '{algorithm}', '{digest}'], ['node', 'sha-256-32', 'f4OxZQ'], $path);
                         $resolver = $publications->createServiceResolver();
                         self::assertNotNull($resolver);
                     } elseif ($id === 'appspecific') {
@@ -166,6 +167,8 @@ final class ResourceCatalogTest extends TestCase
                         }
                         if ($id === 'genid') {
                             $expected = 'https://validation.example/node';
+                        } elseif ($id === 'ni') {
+                            $expected = 'https://validation.example/sha-256-32/f4OxZQ';
                         }
                         self::assertSame([$expected], $get->headers['Location']);
                     } else {
@@ -183,7 +186,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(37, $count);
+        self::assertSame(38, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -225,6 +228,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.cmp', new CmpApplication());
         $container->set('app.est', new EstApplication());
         $container->set('app.genid', new GenidApplication());
+        $container->set('app.ni', new NiApplication());
         $container->set('app.hoba', new HobaApplication());
         $container->set('app.lg', new LookingGlassApplication());
         $container->set('app.idp', new IdpApplication());

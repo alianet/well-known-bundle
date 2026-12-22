@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'ni/sha-256-32/f4OxZQ', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -156,6 +156,32 @@ final class BundleTest extends TestCase
             $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/hoba/getchal?ignored=1', 'POST'));
             self::assertSame(307, $redirect->getStatusCode());
             self::assertSame('/auth/getchal', $redirect->headers->get('Location'));
+        });
+    }
+
+    public function testNiDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/ni.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://data.example/.well-known/ni/';
+            $path = 'sha-256-32/f4OxZQ';
+            $get = $kernel->handle(Request::create($base . $path . '?ct=application%2Foctet-stream'));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('Hello World!', $get->getContent());
+            self::assertSame('application/octet-stream', $get->headers->get('Content-Type'));
+            self::assertSame('', $kernel->handle(Request::create($base . $path, 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . $path, 'POST'))->getStatusCode());
+            foreach (['sha256/f4OxZQ', 'sha-256/f4OxZQ', 'sha-256-32/f4OxZ!', 'sha-256-32/AAAAAA'] as $invalid) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $invalid))->getStatusCode());
+            }
+            $bad = $kernel->handle(Request::create($base . 'sha-256-32/BBBBBA'));
+            self::assertSame(500, $bad->getStatusCode());
+            self::assertSame('', $bad->getContent());
+            foreach (['external.example', 'other.example', 'data.example:8080'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/ni/' . $path))->getStatusCode());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/ni/' . $path . '?ignored=1'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame('/objects/' . $path, $redirect->headers->get('Location'));
         });
     }
 

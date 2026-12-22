@@ -185,6 +185,30 @@ final class ConfigurationTest extends TestCase
         $publications->createServiceResolver();
     }
 
+    public function testNiRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/rdf'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['ni' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid NI options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('NI', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['ni' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testEstRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -430,6 +454,7 @@ final class ConfigurationTest extends TestCase
             'cmp' => ['provider', 'profiles'],
             'est' => ['provider', 'labels'],
             'genid' => ['provider'],
+            'ni' => ['provider'],
             'hoba' => ['provider'],
             'looking-glass' => ['provider'],
             'idp-proxy' => ['provider', 'protocols'],

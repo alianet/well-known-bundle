@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route RFC 6920 requests to tagged handlers, redirect bases or external owners.
+
 - Allow external Mercure hubs without creating routes or files.
 
 - Validate external MASQUE ownership without generating routes or files.

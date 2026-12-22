@@ -40,6 +40,8 @@ use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\LookingGlassHandler;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
+use Alianet\WellKnown\Http\Ni;
+use Alianet\WellKnown\Http\NiHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -85,7 +87,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -265,6 +267,7 @@ final readonly class ConfiguredPublications
             'dots' => Dots::class,
             'edhoc' => Edhoc::class,
             'genid' => Genid::class,
+            'ni' => Ni::class,
         ][$id] ?? null;
 
         return $single !== null && class_exists($single) ? [$single::path()] : [];
@@ -337,6 +340,7 @@ final readonly class ConfiguredPublications
         return match ($id) {
             'cyclic-trigger' => [$this->cyclicTrigger($settings)],
             'genid' => [$this->genid($settings)],
+            'ni' => [$this->ni($settings)],
             'hoba' => $this->hoba($settings),
             'idp-proxy' => $this->idpProxy($settings),
             'looking-glass' => $this->lookingGlass($settings),
@@ -494,6 +498,20 @@ final readonly class ConfiguredPublications
         }
 
         return new Genid($handler);
+    }
+
+    /** @param Settings $settings */
+    private function ni(array $settings): Ni
+    {
+        if ($settings['mode'] === 'redirect') {
+            return new Ni($settings['location'] ?? '');
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof NiHandler) {
+            throw new InvalidArgumentException('Expected an NI handler tagged well_known.service.');
+        }
+
+        return new Ni($handler);
     }
 
     /** @param Settings $settings */
