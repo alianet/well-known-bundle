@@ -110,6 +110,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | `/.well-known/coap` | CoAP over WebSockets. | L0 | C0 | External | — | [Guide](docs/standards/coap.md) |
 | `/.well-known/cyclic-trigger/go` | Parameterless activation of an application workload. | L3 | C0 | Dynamic, External | Route options | [Guide](docs/standards/cyclic-trigger.md) |
 | `/.well-known/looking-glass/v1/{command}` | Application-provided network diagnostics in JSend JSON. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/looking-glass.md) |
+| `/.well-known/masque` | External UDP and IP proxy over HTTP Datagrams. | L0 | C0 | External | — | [Guide](docs/standards/masque.md) |
 
 ### Open source and funding
 

@@ -11,6 +11,7 @@ use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
+use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Route;
 
 final class AuthoringOptions
@@ -36,6 +37,7 @@ final class AuthoringOptions
             $id === 'ashrae' && class_exists(Ashrae::class) => Ashrae::NOTICE,
             $id === 'coap' && class_exists(Coap::class) => Coap::NOTICE,
             $id === 'coap-eap' && class_exists(CoapEap::class) => CoapEap::NOTICE,
+            $id === 'masque' && class_exists(Masque::class) => Masque::NOTICE,
             $id === 'dots' && class_exists(Dots::class) => Dots::NOTICE,
             $id === 'edhoc' && class_exists(Edhoc::class) => Edhoc::NOTICE,
             default => null,
@@ -99,6 +101,7 @@ final class AuthoringOptions
                 'coap' => ['external' => []],
                 'coap-eap' => ['external' => []],
                 'dots' => ['external' => []],
+                'masque' => ['external' => []],
                 'edhoc' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
