@@ -18,6 +18,7 @@ use Alianet\WellKnownBundle\Tests\Fixtures\CmpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\EstApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\GenidApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\HobaApplication;
+use Alianet\WellKnownBundle\Tests\Fixtures\IdpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
@@ -75,7 +76,7 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est', 'genid'], true) && $mode === PublicationMode::Redirect
+                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est', 'genid', 'idp-proxy'], true) && $mode === PublicationMode::Redirect
                         ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
                         : $settings;
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
@@ -126,7 +127,12 @@ final class ResourceCatalogTest extends TestCase
 
                     self::assertSame([], $documents->documents);
                     $path = $resource->basePath;
-                    if ($id === 'genid') {
+                    if ($id === 'idp-proxy') {
+                        $path = str_replace('{protocol}', 'default', $path);
+                        self::assertSame([['origin' => $origin . ':443', 'path' => $path]], $routes);
+                        $resolver = $publications->createServiceResolver();
+                        self::assertNotNull($resolver);
+                    } elseif ($id === 'genid') {
                         self::assertSame([['origin' => $origin . ':443', 'path' => $path]], $routes);
                         $path = str_replace('{id}', 'node', $path);
                         $resolver = $publications->createServiceResolver();
@@ -151,6 +157,9 @@ final class ResourceCatalogTest extends TestCase
                     if ($mode === PublicationMode::Redirect) {
                         $expected = \in_array($id, ['acme-challenge', 'appspecific'], true)
                             ? 'https://validation.example' . $path : ($settings['location'] ?? null);
+                        if ($id === 'idp-proxy') {
+                            $expected = 'https://validation.example';
+                        }
                         if ($id === 'genid') {
                             $expected = 'https://validation.example/node';
                         }
@@ -170,7 +179,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(35, $count);
+        self::assertSame(36, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -213,6 +222,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.est', new EstApplication());
         $container->set('app.genid', new GenidApplication());
         $container->set('app.hoba', new HobaApplication());
+        $container->set('app.idp', new IdpApplication());
         $container->set('app.trigger', new TriggerApplication());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());

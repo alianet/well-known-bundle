@@ -1,0 +1,16 @@
+services:
+    app.idp:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\IdpApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://auth.example
+    endpoints:
+        idp-proxy: { enabled: true, mode: dynamic, provider: app.idp, protocols: ["", v2] }
+    hosts:
+        redirect.example:
+            endpoints:
+                idp-proxy: { enabled: true, mode: redirect, location: https://scripts.example/idp.js }
+        external.example:
+            endpoints:
+                idp-proxy: { enabled: true, mode: external }

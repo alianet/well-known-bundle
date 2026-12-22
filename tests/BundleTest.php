@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'idp-proxy/default', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -73,6 +73,36 @@ final class BundleTest extends TestCase
                 $request = Request::create('https://' . $host . $path, 'POST', server: $server, content: '{}');
                 self::assertSame(404, $kernel->handle($request)->getStatusCode());
             }
+        });
+    }
+
+    public function testIdpProxyDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/idp-proxy.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://auth.example/.well-known/idp-proxy/';
+            $get = $kernel->handle(Request::create($base . 'v2?script=unsafe'));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('void 0;', $get->getContent());
+            self::assertStringStartsWith('text/javascript', (string) $get->headers->get('Content-Type'));
+            self::assertTrue($get->headers->hasCacheControlDirective('no-store'));
+            self::assertSame('void 1;', $kernel->handle(Request::create($base))->getContent());
+            self::assertSame('', $kernel->handle(Request::create($base . 'v2', 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . 'v2', 'POST'))->getStatusCode());
+            foreach ([rtrim($base, '/'), $base . 'v2/', $base . 'v%32'] as $alias) {
+                $missing = $kernel->handle(Request::create($alias . '?q=unsafe'));
+                self::assertSame(404, $missing->getStatusCode());
+                self::assertSame('', $missing->getContent());
+                self::assertFalse($missing->headers->has('Location'));
+            }
+            foreach (['default', 'v2/child', 'v%2f2'] as $protocol) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $protocol))->getStatusCode());
+            }
+            foreach (['other.example', 'auth.example:8443', 'external.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/idp-proxy/v2'))->getStatusCode());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/idp-proxy/default?unsafe=1'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame('https://scripts.example/idp.js', $redirect->headers->get('Location'));
         });
     }
 

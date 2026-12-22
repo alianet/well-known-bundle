@@ -12,6 +12,7 @@ use Alianet\WellKnown\Http\CyclicTriggerHandler;
 use Alianet\WellKnown\Http\EstHandler;
 use Alianet\WellKnown\Http\GenidHandler;
 use Alianet\WellKnown\Http\HobaHandler;
+use Alianet\WellKnown\Http\IdpProxyHandler;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
@@ -19,6 +20,7 @@ use Alianet\WellKnownBundle\Console\CatalogCommand;
 use Alianet\WellKnownBundle\Console\PublicationCommand;
 use Alianet\WellKnownBundle\Http\WellKnownController;
 use Alianet\WellKnownBundle\Routing\AcmeRequestListener;
+use Alianet\WellKnownBundle\Routing\IdpProxyRequestListener;
 use Alianet\WellKnownBundle\Routing\WellKnownRouteLoader;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -36,7 +38,7 @@ final class WellKnownExtension extends Extension
     {
         /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
-        foreach ([CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, GenidHandler::class, HobaHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
+        foreach ([CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, GenidHandler::class, HobaHandler::class, IdpProxyHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
             if (!interface_exists($contract)) {
                 continue;
             }
@@ -61,14 +63,15 @@ final class WellKnownExtension extends Extension
                 ->setArguments([$name, new Reference(ConfiguredPublications::class)])
                 ->addTag('console.command', ['command' => $name, 'description' => $description]);
         }
-        foreach ([$config, ...array_values($config['hosts'])] as $scope) {
-            $acme = $scope['endpoints']['acme-challenge'] ?? null;
-            if ($acme !== null && $acme['enabled'] && $acme['mode'] !== 'external') {
-                $container->register(AcmeRequestListener::class)
-                    ->setArguments([new Reference('router')])
-                    ->addTag('kernel.event_listener', ['event' => 'kernel.request', 'priority' => 33]);
-                break;
-            }
+        $scopes = [$config, ...array_values($config['hosts'])];
+        if (self::manages($scopes, 'acme-challenge')) {
+            $container->register(AcmeRequestListener::class)
+                ->setArguments([new Reference('router')])
+                ->addTag('kernel.event_listener', ['event' => 'kernel.request', 'priority' => 33]);
+        }
+        if (self::manages($scopes, 'idp-proxy')) {
+            $container->register(IdpProxyRequestListener::class)
+                ->addTag('kernel.event_listener', ['event' => 'kernel.request', 'priority' => 31]);
         }
         $container->register(WellKnownRouteLoader::class)
             ->setArguments([new Reference(ConfiguredPublications::class)])
@@ -76,5 +79,18 @@ final class WellKnownExtension extends Extension
         $container->register(WellKnownController::class)
             ->setArguments([new Reference(ConfiguredPublications::class)])
             ->addTag('controller.service_arguments');
+    }
+
+    /** @param list<array{endpoints: array<string, array{enabled: bool, mode: string}>}> $scopes */
+    private static function manages(array $scopes, string $id): bool
+    {
+        foreach ($scopes as $scope) {
+            $endpoint = $scope['endpoints'][$id] ?? null;
+            if ($endpoint !== null && $endpoint['enabled'] && $endpoint['mode'] !== 'external') {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

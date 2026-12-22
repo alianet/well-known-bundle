@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support tagged WebRTC IdP script handlers, HTTPS redirects and external ownership.
+
 - Add HOBA handlers, local POST redirects and external ownership.
 
 - Support tagged genid handlers, checked redirect bases and external ownership.

@@ -34,6 +34,8 @@ use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\GenidHandler;
 use Alianet\WellKnown\Http\Hoba;
 use Alianet\WellKnown\Http\HobaHandler;
+use Alianet\WellKnown\Http\IdpProxy;
+use Alianet\WellKnown\Http\IdpProxyHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -56,6 +58,7 @@ use Symfony\Component\Routing\RouterInterface;
  *     mode: string,
  *     profiles?: list<string>,
  *     labels?: list<string>,
+ *     protocols?: list<string>,
  *     files?: array<string, string>,
  *     fields?: array<array-key, mixed>,
  *     route?: string,
@@ -78,7 +81,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'hoba', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'hoba', 'idp-proxy', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -236,28 +239,28 @@ final readonly class ConfiguredPublications
     /** @return list<ServicePath> */
     private static function externalPaths(string $id): array
     {
-        return match (true) {
-            $id === 'cyclic-trigger' && class_exists(CyclicTrigger::class) => [CyclicTrigger::path()],
-            $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
-            $id === 'est' && class_exists(Est::class) => Est::paths(),
-            $id === 'genid' && class_exists(Genid::class) => [Genid::path()],
-            $id === 'hoba' && class_exists(Hoba::class) => Hoba::paths(),
-            $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
-            default => self::externalOnlyPaths($id),
-        };
-    }
+        $service = [
+            'brski' => Brski::class,
+            'cmp' => Cmp::class,
+            'est' => Est::class,
+            'hoba' => Hoba::class,
+            'idp-proxy' => IdpProxy::class,
+        ][$id] ?? null;
+        if ($service !== null && class_exists($service)) {
+            return $service::paths();
+        }
 
-    /** @return list<ServicePath> */
-    private static function externalOnlyPaths(string $id): array
-    {
-        return match (true) {
-            $id === 'ashrae' && class_exists(Ashrae::class) => [Ashrae::path()],
-            $id === 'coap' && class_exists(Coap::class) => [Coap::path()],
-            $id === 'coap-eap' && class_exists(CoapEap::class) => [CoapEap::path()],
-            $id === 'dots' && class_exists(Dots::class) => [Dots::path()],
-            $id === 'edhoc' && class_exists(Edhoc::class) => [Edhoc::path()],
-            default => [],
-        };
+        $single = [
+            'ashrae' => Ashrae::class,
+            'coap' => Coap::class,
+            'coap-eap' => CoapEap::class,
+            'cyclic-trigger' => CyclicTrigger::class,
+            'dots' => Dots::class,
+            'edhoc' => Edhoc::class,
+            'genid' => Genid::class,
+        ][$id] ?? null;
+
+        return $single !== null && class_exists($single) ? [$single::path()] : [];
     }
 
     private function assessService(
@@ -328,6 +331,7 @@ final readonly class ConfiguredPublications
             'cyclic-trigger' => [$this->cyclicTrigger($settings)],
             'genid' => [$this->genid($settings)],
             'hoba' => $this->hoba($settings),
+            'idp-proxy' => $this->idpProxy($settings),
             default => throw new InvalidArgumentException('Unsupported service handler.'),
         };
     }
@@ -416,6 +420,24 @@ final readonly class ConfiguredPublications
         }
 
         return AppSpecific::publish($name, $store);
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<IdpProxy>
+     */
+    private function idpProxy(array $settings): array
+    {
+        $protocols = $settings['protocols'] ?? IdpProxy::DEFAULT_PROTOCOLS;
+        if ($settings['mode'] === 'redirect') {
+            return IdpProxy::providers($settings['location'] ?? '', $protocols);
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof IdpProxyHandler) {
+            throw new InvalidArgumentException('Expected an IdP proxy handler tagged well_known.service.');
+        }
+
+        return IdpProxy::providers($handler, $protocols);
     }
 
     /**

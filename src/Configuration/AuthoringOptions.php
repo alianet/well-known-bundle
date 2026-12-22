@@ -90,7 +90,7 @@ final class AuthoringOptions
             'defaultMode' => self::DEFAULT_MODE,
             'defaultModesById' => $defaults,
             'defaultEnabled' => self::DEFAULT_ENABLED,
-            'optionTypes' => ['fields' => 'object', 'files' => 'object', 'profiles' => 'list<string>', 'labels' => 'list<string>'] + array_fill_keys(self::scalarOptions(), 'string'),
+            'optionTypes' => ['fields' => 'object', 'files' => 'object', 'profiles' => 'list<string>', 'labels' => 'list<string>', 'protocols' => 'list<string>'] + array_fill_keys(self::scalarOptions(), 'string'),
             'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
             'optionsByEndpoint' => [
@@ -105,6 +105,7 @@ final class AuthoringOptions
                 'est' => ['dynamic' => ['provider', 'labels'], 'redirect' => ['location', 'labels'], 'external' => []],
                 'genid' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'hoba' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
+                'idp-proxy' => ['dynamic' => ['provider', 'protocols'], 'redirect' => ['location', 'protocols'], 'external' => []],
                 'cyclic-trigger' => ['dynamic' => ['provider'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
@@ -115,6 +116,7 @@ final class AuthoringOptions
                 'est' => ['provider', 'labels'],
                 'genid' => ['provider'],
                 'hoba' => ['provider'],
+                'idp-proxy' => ['provider', 'protocols'],
                 'cyclic-trigger' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
@@ -126,6 +128,7 @@ final class AuthoringOptions
                 'est' => ['required' => ['provider'], 'description' => 'Service ID of a tagged EST handler.'],
                 'genid' => ['required' => ['provider'], 'description' => 'Service ID of a tagged genid handler.'],
                 'hoba' => ['required' => ['provider'], 'description' => 'Service ID of a tagged HOBA handler.'],
+                'idp-proxy' => ['required' => ['provider'], 'description' => 'Service ID of a tagged IdP proxy handler.'],
                 'cyclic-trigger' => ['required' => ['provider'], 'description' => 'Service ID of a tagged cyclic trigger handler.'],
                 'appspecific' => [
                     'required' => ['files'],
@@ -148,6 +151,7 @@ final class AuthoringOptions
                 'est' => ['required' => ['location'], 'format' => 'https-origin'],
                 'genid' => ['required' => ['location'], 'format' => 'safe-redirect-base'],
                 'hoba' => ['required' => ['location'], 'format' => 'same-origin-path'],
+                'idp-proxy' => ['required' => ['location'], 'format' => 'https-url'],
                 'appspecific' => ['required' => ['files'], 'format' => 'name-to-https-origin'],
                 'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],

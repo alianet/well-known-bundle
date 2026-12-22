@@ -35,9 +35,13 @@ final class WellKnownRouteLoader extends Loader
             $ipv6 = str_starts_with($parsed->host, '[');
             $host = $ipv6 ? '{_well_known_ipv6}' : $parsed->host;
             $name = 'well_known.' . hash('sha256', $host . $path);
+            $defaults = ['_controller' => WellKnownController::class];
+            if (str_starts_with($path, '/.well-known/idp-proxy/')) {
+                $defaults['_well_known_idp_path'] = $path;
+            }
             $route = new Route(
                 path: $path,
-                defaults: ['_controller' => WellKnownController::class],
+                defaults: $defaults,
                 requirements: $ipv6 ? ['_well_known_ipv6' => '\[[0-9a-fA-F:.]+\]'] : [],
                 host: $host,
             );

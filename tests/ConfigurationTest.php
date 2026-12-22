@@ -72,6 +72,31 @@ final class ConfigurationTest extends TestCase
         }
     }
 
+    public function testIdpProxyRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['provider' => 'x', 'protocols' => ['a/b']], ['provider' => 'x', 'protocols' => null],
+            ['mode' => 'external', 'protocols' => ['x']], ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/auth'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['idp-proxy' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid IDP-PROXY options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('IDP-PROXY', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['idp-proxy' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testHobaRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -356,6 +381,7 @@ final class ConfigurationTest extends TestCase
             'est' => ['provider', 'labels'],
             'genid' => ['provider'],
             'hoba' => ['provider'],
+            'idp-proxy' => ['provider', 'protocols'],
             'cyclic-trigger' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],

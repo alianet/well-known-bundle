@@ -9,6 +9,7 @@ use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\Est;
+use Alianet\WellKnown\Http\IdpProxy;
 use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
 use InvalidArgumentException;
 use LogicException;
@@ -94,6 +95,7 @@ final class Configuration implements ConfigurationInterface
         $options->variableNode('files');
         $options->variableNode('profiles');
         $options->variableNode('labels');
+        $options->variableNode('protocols');
         $fields = $options->arrayNode('fields')->normalizeKeys(false)->useAttributeAsKey('name');
         $fields->variablePrototype();
         $fields->validate()
@@ -158,7 +160,7 @@ final class Configuration implements ConfigurationInterface
             self::validateHandlerOptions($id, $settings);
             return;
         }
-        if (\in_array($id, ['brski', 'cmp', 'est', 'genid', 'hoba'], true)) {
+        if (\in_array($id, ['brski', 'cmp', 'est', 'genid', 'hoba', 'idp-proxy'], true)) {
             self::validateHandlerOptions(strtoupper($id), $settings);
             return;
         }
@@ -180,6 +182,10 @@ final class Configuration implements ConfigurationInterface
             throw new InvalidConfigurationException('Unsupported publication mode for ' . $name . '. Use dynamic, redirect or external.');
         }
         $key = $keys[$mode];
+        if ($name === 'IDP-PROXY' && $mode !== 'external' && \array_key_exists('protocols', $settings)) {
+            self::validateProtocols($settings['protocols']);
+            unset($settings['protocols']);
+        }
         if ($name === 'EST' && $mode !== 'external' && \array_key_exists('labels', $settings)) {
             self::validateLabels($settings['labels']);
             unset($settings['labels']);
@@ -193,6 +199,18 @@ final class Configuration implements ConfigurationInterface
         }
         if ($settings['enabled'] === true && $key !== null && ($settings[$key] ?? '') === '') {
             throw new InvalidConfigurationException($name . ' requires a non-empty ' . $key . '.');
+        }
+    }
+
+    private static function validateProtocols(mixed $protocols): void
+    {
+        if (!class_exists(IdpProxy::class)) {
+            throw new InvalidConfigurationException('IDP-PROXY protocols require compatible Core.');
+        }
+        try {
+            IdpProxy::paths($protocols);
+        } catch (InvalidArgumentException $exception) {
+            throw new InvalidConfigurationException('Invalid IDP-PROXY protocols.', previous: $exception);
         }
     }
 
