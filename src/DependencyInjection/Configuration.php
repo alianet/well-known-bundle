@@ -218,9 +218,6 @@ final class Configuration implements ConfigurationInterface
 
     private static function validateProtocols(mixed $protocols): void
     {
-        if (!class_exists(IdpProxy::class)) {
-            throw new InvalidConfigurationException('IDP-PROXY protocols require compatible Core.');
-        }
         try {
             IdpProxy::paths($protocols);
         } catch (InvalidArgumentException $exception) {
@@ -230,9 +227,6 @@ final class Configuration implements ConfigurationInterface
 
     private static function validateLabels(mixed $labels): void
     {
-        if (!class_exists(Est::class)) {
-            throw new InvalidConfigurationException('EST labels require compatible Core.');
-        }
         try {
             Est::paths($labels);
         } catch (InvalidArgumentException $exception) {
@@ -242,9 +236,6 @@ final class Configuration implements ConfigurationInterface
 
     private static function validateProfiles(mixed $profiles): void
     {
-        if (!class_exists(Cmp::class)) {
-            throw new InvalidConfigurationException('CMP profiles require compatible Core.');
-        }
         try {
             Cmp::paths($profiles);
         } catch (InvalidArgumentException $exception) {
@@ -266,9 +257,8 @@ final class Configuration implements ConfigurationInterface
         if (
             !\is_array($files) || ($settings['enabled'] === true && $files === []) || ($settings['fields'] ?? []) !== []
             || array_diff(array_keys($settings), ['mode', 'enabled', 'files', 'fields']) !== []
-            || !class_exists(AppSpecific::class)
         ) {
-            throw new InvalidConfigurationException('Expected appspecific files with compatible Core.');
+            throw new InvalidConfigurationException('Expected a files map without other options for appspecific.');
         }
         foreach ($files as $name => $target) {
             if (!\is_string($name) || !\is_string($target) || trim($target) === '') {

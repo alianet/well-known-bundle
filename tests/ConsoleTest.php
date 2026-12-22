@@ -75,14 +75,9 @@ final class ConsoleTest extends TestCase
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'matrix/server']));
             self::assertStringContainsString('Registry: matrix ', $describe->getDisplay());
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'matrix']));
-            if (class_exists(RegistryCoverage::class)) {
-                /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
-                $coverage = RegistryCoverage::forRegistry(Registry::default());
-                self::assertStringContainsString('IANA coverage: ' . $coverage->handled . ' of ' . $coverage->total, $list->getDisplay());
-                self::assertStringContainsString('Missing: ' . implode(', ', $coverage->missing), $list->getDisplay());
-            } else {
-                self::assertStringContainsString('IANA coverage unavailable', $list->getDisplay());
-            }
+            $coverage = RegistryCoverage::forRegistry(Registry::default());
+            self::assertStringContainsString('IANA coverage: ' . $coverage->handled . ' of ' . $coverage->total, $list->getDisplay());
+            self::assertStringContainsString('Missing: ' . implode(', ', $coverage->missing), $list->getDisplay());
 
             self::assertStringContainsString('matrix/client', $describe->getDisplay());
             self::assertStringContainsString('matrix/server', $describe->getDisplay());

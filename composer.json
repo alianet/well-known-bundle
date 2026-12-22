@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
-        "alianet/well-known": "^0.1.0 || ^0.2.0",
+        "alianet/well-known": "^0.2.0",
         "symfony/config": "^6.4.51 || ^7.4.24 || ^8.1.12",
         "symfony/console": "^6.4.51 || ^7.4.24 || ^8.1.12",
         "symfony/dependency-injection": "^6.4.51 || ^7.4.24 || ^8.1.12",
@@ -41,7 +41,7 @@
     },
     "scripts": {
         "test": "phpunit",
-        "phpstan": "phpstan analyse --no-progress",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
         "phpcs": "phpcs",
         "cs-check": "php-cs-fixer fix --dry-run --diff",
         "cs-fix": "php-cs-fixer fix",

@@ -3,7 +3,7 @@
 Path `/.well-known/pki-validation/{filename}` serves a CA file for domain validation.
 The service is disabled by default and creates no static file.
 
-Install compatible Core and import the bundle routes. Implement
+Import the bundle routes. Implement
 `Alianet\WellKnown\Http\PkiValidationHandler` and enable the endpoint only
 when the application can supply active CA records.
 

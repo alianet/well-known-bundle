@@ -2,7 +2,7 @@
 
 Path `/.well-known/brski/{operation}` routes device onboarding requests to an application that makes voucher decisions.
 
-Use a Core version with BRSKI support. Import the bundle routes and
+Import the bundle routes and
 implement `Alianet\WellKnown\Http\BrskiHandler` in your application.
 
 ```yaml

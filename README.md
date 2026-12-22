@@ -2,17 +2,18 @@
 
 Symfony bundle for Alianet Well-Known. It normalizes application configuration
 into core publication configuration and can serve configured HTTP endpoints
-through a Symfony route import.
+through a Symfony route import. See the [0.2.0 release notes](docs/releases/0.2.0.md)
+and [changelog](CHANGELOG.md).
 
-Requires PHP `^8.3`, Core `^0.1.0 || ^0.2.0`, and Symfony
-`^6.4.51 || ^7.4.24 || ^8.1.12` on compatible PHP runtimes.
+Bundle 0.2.0 requires PHP `^8.3`, Core `^0.2.0` and Symfony
+`^6.4.51 || ^7.4.24 || ^8.1.12` on compatible PHP runtimes. If your project
+explicitly requires Core 0.1.x, [upgrade both packages together](docs/releases/0.2.0.md).
 Symfony FrameworkBundle is a runtime dependency for controller and routing integration.
 
 ## IANA coverage
 
 Run `bin/console well-known:list` for current handled and total registrations
-and the missing suffixes. Core 0.1.0 lacks this report and the command marks
-it unavailable. Use `bin/console well-known:describe matrix` to see both paths
+and the missing suffixes. Use `bin/console well-known:describe matrix` to see both paths
 behind one registration. Vendor resources and retained removals stay outside
 the count. The report describes capabilities regardless of enabled endpoints.
 
@@ -151,15 +152,14 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 
 ## Installation without Flex
 
-Linux is qualified for the initial Symfony Bundle 0.1.0 release with PHP 8.3–8.6
-and Symfony 6.4, 7.4, 8.1 and 8.2. Symfony 8.1 and 8.2 require PHP 8.4 or later.
-Native Windows and macOS compatibility is unverified and qualification is planned
-after publication.
-Automated Flex recipe installation is deferred for the initial release.
-Install the bundle with Composer; the released Core package is installed automatically:
+Linux is the target platform for 0.2.0. CI runs PHP 8.3–8.6 with the lowest
+and latest allowed dependencies. Symfony 8.1 and 8.2 require PHP 8.4 or later.
+Native Windows and macOS compatibility remains unverified.
+Automated Flex recipe installation is not available yet.
+Install the bundle with Composer. Core 0.2.x is installed as a dependency.
 
 ```sh
-composer require alianet/well-known-bundle
+composer require alianet/well-known-bundle:^0.2.0
 ```
 
 Add the following entry to the array in `config/bundles.php`:
@@ -415,7 +415,7 @@ configuration. Use the manual instructions above to install today.
 Normal qualification uses `composer update`, `composer qa` and `composer audit`
 with released Core from Packagist. For explicit workspace development only, use
 a temporary Composer home with a path repository to `../well-known`, version
-`0.1.x-dev`, and a separate lock/vendor tree. This does not qualify a release.
+`0.2.x-dev`, and a separate lock/vendor tree. This does not qualify a release.
 
 ### Docker QA
 
@@ -470,7 +470,7 @@ Third-party material retains its original copyright and license terms.
 
 ## Application service routes
 
-With Core's service API, implement `Alianet\WellKnown\Http\ServiceProvider`.
+Implement `Alianet\WellKnown\Http\ServiceProvider`.
 Enable Symfony autoconfiguration or add the `well_known.service` tag explicitly.
 Select IDs in the scope that owns the service.
 

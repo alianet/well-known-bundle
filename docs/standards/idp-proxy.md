@@ -13,7 +13,7 @@ escapes, slashes and backslashes are rejected. This is a restricted subset
 of opaque RFC protocols. Queries do not select scripts. Fragments stay local
 to the browser. Never interpolate request data into executable code.
 
-Install compatible Core, import the bundle routes and implement
+Import the bundle routes and implement
 `Alianet\WellKnown\Http\IdpProxyHandler`. Enable after reviewing the script.
 
 ```yaml

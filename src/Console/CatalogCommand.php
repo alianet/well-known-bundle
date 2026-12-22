@@ -35,16 +35,11 @@ final class CatalogCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         if ($this->getName() === 'well-known:list') {
-            if (class_exists(RegistryCoverage::class)) {
-                /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
-                $coverage = RegistryCoverage::forRegistry(Registry::default());
-                $output->writeln([
-                    \sprintf('IANA coverage: %d of %d', $coverage->handled, $coverage->total),
-                    'Missing: ' . implode(', ', $coverage->missing),
-                ], OutputInterface::OUTPUT_RAW);
-            } else {
-                $output->writeln('IANA coverage unavailable with this Core version.');
-            }
+            $coverage = RegistryCoverage::forRegistry(Registry::default());
+            $output->writeln([
+                \sprintf('IANA coverage: %d of %d', $coverage->handled, $coverage->total),
+                'Missing: ' . implode(', ', $coverage->missing),
+            ], OutputInterface::OUTPUT_RAW);
 
             foreach (ResourceCatalog::all() as $resource) {
                 $output->writeln(self::summary($resource), OutputInterface::OUTPUT_RAW);

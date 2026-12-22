@@ -36,19 +36,17 @@ final class AuthoringOptions
 
     public static function externalNotice(string $id): ?string
     {
-        $service = [
-            'ashrae' => Ashrae::class,
-            'coap' => Coap::class,
-            'coap-eap' => CoapEap::class,
-            'masque' => Masque::class,
-            'mercure' => Mercure::class,
-            'dots' => Dots::class,
-            'edhoc' => Edhoc::class,
-            'rd' => Rd::class,
-            'thread' => Thread::class,
+        return [
+            'ashrae' => Ashrae::NOTICE,
+            'coap' => Coap::NOTICE,
+            'coap-eap' => CoapEap::NOTICE,
+            'masque' => Masque::NOTICE,
+            'mercure' => Mercure::NOTICE,
+            'dots' => Dots::NOTICE,
+            'edhoc' => Edhoc::NOTICE,
+            'rd' => Rd::NOTICE,
+            'thread' => Thread::NOTICE,
         ][$id] ?? null;
-
-        return $service !== null && class_exists($service) ? $service::NOTICE : null;
     }
 
     public static function defaultMode(string $id): string

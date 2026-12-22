@@ -265,7 +265,7 @@ final readonly class ConfiguredPublications
             'ohttp-gateway' => OhttpGateway::class,
             'stun-key' => StunKey::class,
         ][$id] ?? null;
-        if ($service !== null && class_exists($service)) {
+        if ($service !== null) {
             return $service::paths();
         }
 
@@ -283,7 +283,7 @@ final readonly class ConfiguredPublications
             'ni' => Ni::class,
         ][$id] ?? null;
 
-        return $single !== null && class_exists($single) ? [$single::path()] : [];
+        return $single !== null ? [$single::path()] : [];
     }
 
     private function assessService(
