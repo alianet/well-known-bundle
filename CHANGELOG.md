@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow external Thread ownership without a Symfony route or file.
+
 - Allow external ownership of CoRE Resource Directory simple registration without a Symfony route.
 
 - Route pki-validation to a tagged proof handler, a redirect base or an external owner.

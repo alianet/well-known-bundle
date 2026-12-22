@@ -327,6 +327,11 @@ final class ConfigurationTest extends TestCase
         $this->assertExternalOnly('dots', 'external CoAP signal channel');
     }
 
+    public function testThreadIsExternalOnly(): void
+    {
+        $this->assertExternalOnly('thread', 'format is not validated');
+    }
+
     public function testRdIsExternalOnly(): void
     {
         $this->assertExternalOnly('rd', 'excludes HTTP for simple registration');

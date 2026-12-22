@@ -50,6 +50,7 @@ use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\ServiceResolver;
+use Alianet\WellKnown\Http\Thread;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\PublicationAssessment;
@@ -270,6 +271,7 @@ final readonly class ConfiguredPublications
             'dots' => Dots::class,
             'edhoc' => Edhoc::class,
             'rd' => Rd::class,
+            'thread' => Thread::class,
             'genid' => Genid::class,
             'pki-validation' => PkiValidation::class,
             'ni' => Ni::class,

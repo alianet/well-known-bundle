@@ -39,6 +39,7 @@ final class ConsoleTest extends TestCase
                 'mercure' => ['enabled' => true, 'mode' => 'external'],
                 'edhoc' => ['enabled' => true, 'mode' => 'external'],
                 'rd' => ['enabled' => true, 'mode' => 'external'],
+                'thread' => ['enabled' => true, 'mode' => 'external'],
                 'custom' => ['enabled' => true, 'mode' => 'external'],
                 'typo' => ['enabled' => false],
             ],
@@ -84,6 +85,8 @@ final class ConsoleTest extends TestCase
             self::assertStringContainsString('external CoAP service', $describe->getDisplay());
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'rd']));
             self::assertStringContainsString('CoRE Resource Directory', $describe->getDisplay());
+            self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'thread']));
+            self::assertStringContainsString('format is not validated', $describe->getDisplay());
             self::assertSame(Command::FAILURE, $describe->execute(['id' => 'typo']));
 
             $generate = new CommandTester($app->find('well-known:generate'));
