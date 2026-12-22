@@ -129,6 +129,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | `/.well-known/looking-glass/v1/{command}` | Application-provided network diagnostics in JSend JSON. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/looking-glass.md) |
 | `/.well-known/masque` | External UDP and IP proxy over HTTP Datagrams. | L0 | C0 | External | — | [Guide](docs/standards/masque.md) |
 | `/.well-known/mercure` | External hub for Server-Sent Events and publications. | L0 | C0 | External | — | [Guide](docs/standards/mercure.md) |
+| `/.well-known/open-resource-discovery` | ORD document locations and access strategies. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/open-resource-discovery.md) |
 | `/.well-known/rd` | CoRE Resource Directory simple registration over CoAP. | L0 | C0 | External | — | [Guide](docs/standards/rd.md) |
 | `/.well-known/terraform.json` | Terraform remote service discovery and login metadata. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/terraform.json.md) |
 | `/.well-known/thread` | External Thread service. The format is not validated. | L0 | C0 | External | — | [Guide](docs/standards/thread.md) |
