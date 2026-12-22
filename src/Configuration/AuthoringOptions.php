@@ -12,6 +12,7 @@ use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Masque;
+use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Route;
 
 final class AuthoringOptions
@@ -33,15 +34,17 @@ final class AuthoringOptions
 
     public static function externalNotice(string $id): ?string
     {
-        return match (true) {
-            $id === 'ashrae' && class_exists(Ashrae::class) => Ashrae::NOTICE,
-            $id === 'coap' && class_exists(Coap::class) => Coap::NOTICE,
-            $id === 'coap-eap' && class_exists(CoapEap::class) => CoapEap::NOTICE,
-            $id === 'masque' && class_exists(Masque::class) => Masque::NOTICE,
-            $id === 'dots' && class_exists(Dots::class) => Dots::NOTICE,
-            $id === 'edhoc' && class_exists(Edhoc::class) => Edhoc::NOTICE,
-            default => null,
-        };
+        $service = [
+            'ashrae' => Ashrae::class,
+            'coap' => Coap::class,
+            'coap-eap' => CoapEap::class,
+            'masque' => Masque::class,
+            'mercure' => Mercure::class,
+            'dots' => Dots::class,
+            'edhoc' => Edhoc::class,
+        ][$id] ?? null;
+
+        return $service !== null && class_exists($service) ? $service::NOTICE : null;
     }
 
     public static function defaultMode(string $id): string
@@ -102,6 +105,7 @@ final class AuthoringOptions
                 'coap-eap' => ['external' => []],
                 'dots' => ['external' => []],
                 'masque' => ['external' => []],
+                'mercure' => ['external' => []],
                 'edhoc' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],

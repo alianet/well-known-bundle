@@ -39,6 +39,7 @@ use Alianet\WellKnown\Http\IdpProxyHandler;
 use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\LookingGlassHandler;
 use Alianet\WellKnown\Http\Masque;
+use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -250,6 +251,7 @@ final readonly class ConfiguredPublications
             'idp-proxy' => IdpProxy::class,
             'looking-glass' => LookingGlass::class,
             'masque' => Masque::class,
+            'mercure' => Mercure::class,
         ][$id] ?? null;
         if ($service !== null && class_exists($service)) {
             return $service::paths();

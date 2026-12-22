@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }

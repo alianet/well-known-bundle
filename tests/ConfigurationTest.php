@@ -264,6 +264,11 @@ final class ConfigurationTest extends TestCase
         $this->assertExternalOnly('coap-eap', 'external CoAP authenticator');
     }
 
+    public function testMercureIsExternalOnly(): void
+    {
+        $this->assertExternalOnly('mercure', 'external hub');
+    }
+
     public function testMasqueIsExternalOnly(): void
     {
         $this->assertExternalOnly('masque', 'external HTTP Datagram server');
@@ -570,10 +575,14 @@ final class ConfigurationTest extends TestCase
             self::assertNull($configured->createServiceResolver());
             self::assertSame([], $configured->staticPublications()['http://localhost:8000']['documents']->documents);
             $results = iterator_to_array($configured->assessments());
-            if ($id === 'masque') {
-                self::assertCount(2, $results);
-                self::assertSame('/.well-known/masque/udp/{target_host}/{target_port}/', $results[0][1]->path);
-                self::assertSame('/.well-known/masque/ip/{target}/{ipproto}/', $results[1][1]->path);
+            if ($id === 'masque' || $id === 'mercure') {
+                self::assertCount($id === 'masque' ? 2 : 1, $results);
+                if ($id === 'mercure') {
+                    self::assertSame('/.well-known/mercure', $results[0][1]->path);
+                } else {
+                    self::assertSame('/.well-known/masque/udp/{target_host}/{target_port}/', $results[0][1]->path);
+                    self::assertSame('/.well-known/masque/ip/{target}/{ipproto}/', $results[1][1]->path);
+                }
                 foreach ($results as [$host, $result]) {
                     self::assertSame('http://localhost:8000', $host);
                     self::assertSame('invalid', $result->strictLocalChecks->value);

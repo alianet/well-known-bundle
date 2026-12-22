@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow external Mercure hubs without creating routes or files.
+
 - Validate external MASQUE ownership without generating routes or files.
 
 - Route Looking Glass v1 to tagged applications, local redirects or external owners.
