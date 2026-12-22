@@ -1,0 +1,16 @@
+services:
+    app.ohttp:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\OhttpApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://data.example
+    endpoints:
+        ohttp-gateway: { enabled: true, mode: dynamic, provider: app.ohttp }
+    hosts:
+        redirect.example:
+            endpoints:
+                ohttp-gateway: { enabled: true, mode: redirect, location: /gateway }
+        external.example:
+            endpoints:
+                ohttp-gateway: { enabled: true, mode: external }

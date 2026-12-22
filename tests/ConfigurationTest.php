@@ -257,6 +257,34 @@ final class ConfigurationTest extends TestCase
         $publications->createServiceResolver();
     }
 
+    public function testOhttpGatewayRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'dynamic', 'provider' => '-----BEGIN PRIVATE KEY-----'],
+            ['mode' => 'redirect', 'location' => '-----BEGIN PRIVATE KEY-----'],
+            ['mode' => 'dynamic', 'provider' => 'app.ohttp', 'fields' => ['private_key' => 'secret']],
+            ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/rdf'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['ohttp-gateway' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid OHTTP-GATEWAY options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringNotContainsString('PRIVATE KEY', $exception->getMessage());
+                self::assertStringContainsString('OHTTP-GATEWAY', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['ohttp-gateway' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testEstRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -516,6 +544,7 @@ final class ConfigurationTest extends TestCase
             'genid' => ['provider'],
             'pki-validation' => ['provider'],
             'ni' => ['provider'],
+            'ohttp-gateway' => ['provider'],
             'hoba' => ['provider'],
             'looking-glass' => ['provider'],
             'idp-proxy' => ['provider', 'protocols'],

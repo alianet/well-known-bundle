@@ -21,6 +21,7 @@ use Alianet\WellKnownBundle\Tests\Fixtures\HobaApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\IdpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\LookingGlassApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\NiApplication;
+use Alianet\WellKnownBundle\Tests\Fixtures\OhttpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\PkiApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
@@ -79,7 +80,7 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'idp-proxy'], true) && $mode === PublicationMode::Redirect
+                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'ohttp-gateway', 'idp-proxy'], true) && $mode === PublicationMode::Redirect
                         ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
                         : $settings;
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
@@ -90,7 +91,7 @@ final class ResourceCatalogTest extends TestCase
                     }
                     $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
-                    if ($id === 'cyclic-trigger' || $id === 'stun-key') {
+                    if ($id === 'cyclic-trigger' || $id === 'ohttp-gateway' || $id === 'stun-key') {
                         self::assertCount(1, $assessments);
                         self::assertSame(AssessmentStatus::Accepted, $assessments[0][1]->publication);
                         self::assertCount(1, iterator_to_array($publications->httpRoutes()));
@@ -189,7 +190,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(45, $count);
+        self::assertSame(46, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -232,6 +233,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.est', new EstApplication());
         $container->set('app.genid', new GenidApplication());
         $container->set('app.pki', new PkiApplication());
+        $container->set('app.ohttp', new OhttpApplication());
         $container->set('app.ni', new NiApplication());
         $container->set('app.hoba', new HobaApplication());
         $container->set('app.lg', new LookingGlassApplication());

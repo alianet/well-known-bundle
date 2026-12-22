@@ -42,6 +42,8 @@ use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Ni;
 use Alianet\WellKnown\Http\NiHandler;
+use Alianet\WellKnown\Http\OhttpGateway;
+use Alianet\WellKnown\Http\OhttpGatewayHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Http\PkiValidationHandler;
@@ -93,7 +95,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger', 'stun-key'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'ohttp-gateway', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger', 'stun-key'];
 
     /** @param Config $config */
     public function __construct(
@@ -260,6 +262,7 @@ final readonly class ConfiguredPublications
             'looking-glass' => LookingGlass::class,
             'masque' => Masque::class,
             'mercure' => Mercure::class,
+            'ohttp-gateway' => OhttpGateway::class,
             'stun-key' => StunKey::class,
         ][$id] ?? null;
         if ($service !== null && class_exists($service)) {
@@ -348,6 +351,7 @@ final readonly class ConfiguredPublications
     private function lookupProviders(string $id, array $settings): array
     {
         return match ($id) {
+            'ohttp-gateway' => [$this->ohttpGateway($settings)],
             'stun-key' => [$this->stunKey($settings)],
             'pki-validation' => [$this->pkiValidation($settings)],
             default => $this->handlerProviders($id, $settings),
@@ -560,6 +564,20 @@ final readonly class ConfiguredPublications
         }
 
         return new Ni($handler);
+    }
+
+    /** @param Settings $settings */
+    private function ohttpGateway(array $settings): OhttpGateway
+    {
+        if ($settings['mode'] === 'redirect') {
+            return new OhttpGateway($settings['location'] ?? '');
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof OhttpGatewayHandler) {
+            throw new InvalidArgumentException('Expected an OHTTP gateway handler tagged well_known.service.');
+        }
+
+        return new OhttpGateway($handler);
     }
 
     /** @param Settings $settings */

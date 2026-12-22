@@ -61,7 +61,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'pki-validation/ca.txt', 'ni/sha-256-32/f4OxZQ', 'stun-key', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'rd', 'thread', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'pki-validation/ca.txt', 'ni/sha-256-32/f4OxZQ', 'ohttp-gateway', 'stun-key', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'rd', 'thread', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -197,6 +197,38 @@ final class BundleTest extends TestCase
             $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/hoba/getchal?ignored=1', 'POST'));
             self::assertSame(307, $redirect->getStatusCode());
             self::assertSame('/auth/getchal', $redirect->headers->get('Location'));
+        });
+    }
+
+    public function testOhttpGatewayDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/ohttp.yaml', static function (TestKernel $kernel): void {
+            $url = 'https://data.example/.well-known/ohttp-gateway';
+            $accept = ['HTTP_ACCEPT' => 'application/ohttp-keys'];
+            foreach (['GET', 'HEAD'] as $method) {
+                $keys = $kernel->handle(Request::create($url, $method, server: $accept));
+                self::assertSame(200, $keys->getStatusCode());
+                self::assertSame('application/ohttp-keys', $keys->headers->get('Content-Type'));
+                self::assertTrue($keys->headers->hasCacheControlDirective('no-store'));
+                self::assertSame($method === 'HEAD' ? '' : Fixtures\OhttpApplication::KEYS, $keys->getContent());
+            }
+            $type = ['CONTENT_TYPE' => 'message/ohttp-req'];
+            $bytes = "request\0bytes";
+            $response = $kernel->handle(Request::create($url, 'POST', server: $type, content: $bytes));
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame('message/ohttp-res', $response->headers->get('Content-Type'));
+            self::assertSame(strrev($bytes), $response->getContent());
+            self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+            self::assertSame(415, $kernel->handle(Request::create($url, 'POST', content: $bytes))->getStatusCode());
+            self::assertSame(413, $kernel->handle(Request::create($url, 'POST', server: $type, content: str_repeat('x', 1048577)))->getStatusCode());
+            self::assertSame(405, $kernel->handle(Request::create($url, 'DELETE'))->getStatusCode());
+            foreach (['external', 'unknown'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create(str_replace('data.', $host . '.', $url)))->getStatusCode());
+            }
+            $target = str_replace('data.', 'redirect.', $url);
+            $redirect = $kernel->handle(Request::create($target, 'POST', server: $type, content: $bytes));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame('/gateway', $redirect->headers->get('Location'));
         });
     }
 

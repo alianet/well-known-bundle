@@ -44,6 +44,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | `/.well-known/gpc.json` | Global Privacy Control declaration. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/gpc.json.md) |
 | `/.well-known/http-opportunistic` | HTTP origins for opportunistic encryption (Historic). | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/http-opportunistic.md) |
 | `/.well-known/mud` | Manufacturer Usage Description file at the withdrawn registration. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/mud.md) |
+| `/.well-known/ohttp-gateway` | Oblivious HTTP key discovery and encapsulated requests. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/ohttp-gateway.md) |
 | `/.well-known/privacy-sandbox-attestations.json` | Google Privacy Sandbox attestation file (deprecated). | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/privacy-sandbox-attestations.json.md) |
 | `/.well-known/related-website-set.json` | Related Website Set primary or member file (deprecated). | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/related-website-set.json.md) |
 | `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/security.txt.md) |

@@ -20,6 +20,8 @@
 
 - Route pki-validation to a tagged proof handler, a redirect base or an external owner.
 
+- Support tagged OHTTP gateways, 307 redirects and external ownership.
+
 - Route RFC 6920 requests to tagged handlers, redirect bases or external owners.
 
 - Allow external Mercure hubs without creating routes or files.
