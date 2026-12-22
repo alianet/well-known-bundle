@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support static, dynamic and external publication of dnt-policy.txt.
+
 - Support dynamic and external STUN key services with application authorization.
 
 - Support static, dynamic and external TPCD files with deprecation warnings.

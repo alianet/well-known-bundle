@@ -190,7 +190,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(46, $count);
+        self::assertSame(47, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -204,6 +204,9 @@ final class ResourceCatalogTest extends TestCase
         /** @var array{well_known: array{origin: string, endpoints: array<string, array<string, mixed>>}} $example */
         $example = Yaml::parse($matches[1]);
         $settings = $example['well_known']['endpoints'][$id];
+        if ($id === 'dnt-policy.txt') {
+            $settings['fields'] = ['content' => file_get_contents(__DIR__ . '/Fixtures/dnt-policy-1.0.txt')];
+        }
         if ($id === 'security.txt') {
             self::assertIsArray($settings['fields']);
             $settings['fields']['expires'] = (new DateTimeImmutable('+30 days'))->format(\DATE_ATOM);

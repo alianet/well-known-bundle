@@ -38,6 +38,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | `/.well-known/change-password` | Password change page discovery. | L3 | C0 | Redirect, External | Route options | [Guide](docs/standards/change-password.md) |
 | `/.well-known/cmp` | Certificate management over HTTP with an application PKI handler. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/cmp.md) |
 | `/.well-known/coap-eap` | EAP authentication over CoAP. | L0 | C0 | External | — | [Guide](docs/standards/coap-eap.md) |
+| `/.well-known/dnt-policy.txt` | EFF Do Not Track policy commitment. | L1 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/dnt-policy.txt.md) |
 | `/.well-known/dots/{operation}` | DDoS mitigation signaling over CoAP. | L0 | C0 | External | — | [Guide](docs/standards/dots.md) |
 | `/.well-known/edhoc` | EDHOC key exchange over CoAP. | L0 | C0 | External | — | [Guide](docs/standards/edhoc.md) |
 | `/.well-known/est/{operation}` | Certificate enrollment over secure transport with an application handler. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/est.md) |
