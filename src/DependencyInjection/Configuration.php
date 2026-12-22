@@ -147,6 +147,10 @@ final class Configuration implements ConfigurationInterface
     /** @param array<string, mixed> $settings */
     private static function validateOptions(string $id, array $settings): void
     {
+        if ($id === 'brski') {
+            self::validateBrski($settings);
+            return;
+        }
         if ($id === 'appspecific' && \in_array($settings['mode'], ['dynamic', 'redirect'], true)) {
             self::validateFiles($settings);
             return;
@@ -154,6 +158,30 @@ final class Configuration implements ConfigurationInterface
         if (self::hasUnexpectedOptions($settings)) {
             throw new InvalidConfigurationException('Endpoint options do not match the publication mode.');
         }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function validateBrski(array $settings): void
+    {
+        $mode = $settings['mode'];
+        $keys = ['dynamic' => 'provider', 'redirect' => 'location', 'external' => null];
+        if (!\is_string($mode) || !\array_key_exists($mode, $keys)) {
+            throw new InvalidConfigurationException('Unsupported publication mode for BRSKI. Use dynamic, redirect or external.');
+        }
+        $key = $keys[$mode];
+        if (self::invalidBrskiOptions($settings)) {
+            throw new InvalidConfigurationException('Unexpected BRSKI option for the selected mode.');
+        }
+        if ($settings['enabled'] === true && $key !== null && ($settings[$key] ?? '') === '') {
+            throw new InvalidConfigurationException('BRSKI requires a non-empty ' . $key . '.');
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function invalidBrskiOptions(array $settings): bool
+    {
+        return self::hasUnexpectedOptions($settings) || isset($settings['route'])
+            || self::hasInlineMatrixOptions($settings) || ($settings['fields'] ?? []) !== [];
     }
 
     /** @param array<string, mixed> $settings */

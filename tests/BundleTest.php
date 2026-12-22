@@ -42,12 +42,44 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testBrskiDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/brski.yaml', static function (TestKernel $kernel): void {
+            $prefix = '/.well-known/brski/';
+            $base = 'https://registrar.example' . $prefix;
+            $server = ['CONTENT_TYPE' => 'application/voucher-cms+json'];
+            $url = $base . 'requestvoucher';
+            $post = Request::create($url, 'POST', server: $server, content: "\x00\xff");
+            $response = $kernel->handle($post);
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame("voucher\x00\xff", $response->getContent());
+            self::assertSame('application/voucher-cms+json', $response->headers->get('Content-Type'));
+            self::assertSame(405, $kernel->handle(Request::create($url))->getStatusCode());
+            self::assertSame(415, $kernel->handle(Request::create($url, 'POST', content: '{}'))->getStatusCode());
+            $large = Request::create($url, 'POST', server: $server, content: str_repeat('a', 1048577));
+            self::assertSame(413, $kernel->handle($large)->getStatusCode());
+            self::assertSame('{}', $kernel->handle(Request::create($base . 'wrappedcacerts'))->getContent());
+            self::assertSame('', $kernel->handle(Request::create($base . 'wrappedcacerts', 'HEAD'))->getContent());
+            foreach (['', 'unknown', 'requestvoucher/foo', 'RequestVoucher', '%72equestvoucher'] as $name) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $name))->getStatusCode());
+            }
+            foreach (['registrar.example:8443', 'external.example', 'unknown.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . $prefix . 'requestvoucher'))->getStatusCode());
+            }
+            $target = 'https://redirect.example' . $prefix;
+            $redirect = $kernel->handle(Request::create($target . 'requestvoucher?ignored', 'POST', server: $server, content: 'cms'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame($url, $redirect->headers->get('Location'));
+            self::assertSame(404, $kernel->handle(Request::create($target . 'wrappedcacerts'))->getStatusCode());
         });
     }
 

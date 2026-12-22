@@ -6,6 +6,7 @@ namespace Alianet\WellKnownBundle\DependencyInjection;
 
 use Alianet\WellKnown\Http\AcmeChallengeStore;
 use Alianet\WellKnown\Http\AppSpecificStore;
+use Alianet\WellKnown\Http\BrskiHandler;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
@@ -30,11 +31,11 @@ final class WellKnownExtension extends Extension
     {
         /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
-        if (interface_exists(AppSpecificStore::class)) {
-            $container->registerForAutoconfiguration(AppSpecificStore::class)->addTag(self::SERVICE_TAG);
-        }
-        if (interface_exists(AcmeChallengeStore::class)) {
-            $container->registerForAutoconfiguration(AcmeChallengeStore::class)->addTag(self::SERVICE_TAG);
+        foreach ([BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
+            if (!interface_exists($contract)) {
+                continue;
+            }
+            $container->registerForAutoconfiguration($contract)->addTag(self::SERVICE_TAG);
         }
         $container->registerForAutoconfiguration(ServiceProvider::class)->addTag(self::SERVICE_TAG);
         $container->registerForAutoconfiguration(WebFingerProvider::class)->addTag(self::PROVIDER_TAG);

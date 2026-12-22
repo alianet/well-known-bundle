@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Configure BRSKI handlers, voucher delegation and external ownership.
+
 - Support external BACnet/WS discovery without routes or generated files.
 
 - Map exact appspecific names to tagged stores or HTTPS destinations and support external ownership.

@@ -16,6 +16,8 @@ use Alianet\WellKnown\Http\AcmeChallengeStore;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\AppSpecificStore;
 use Alianet\WellKnown\Http\Ashrae;
+use Alianet\WellKnown\Http\Brski;
+use Alianet\WellKnown\Http\BrskiHandler;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -139,12 +141,8 @@ final readonly class ConfiguredPublications
             yield [$origin, $this->assessService($origin, $settings['mode'], $service->definition()->path, $profile)];
         }
 
-        foreach ($this->endpointSettings() as $endpoint) {
-            if ($endpoint['id'] !== 'ashrae' || !$endpoint['enabled'] || !class_exists(Ashrae::class)) {
-                continue;
-            }
-            $origin = $endpoint['origin'];
-            yield [$origin, $this->assessService($origin, 'external', Ashrae::path(), $profile)];
+        foreach ($this->externalServices() as [$origin, $path]) {
+            yield [$origin, $this->assessService($origin, 'external', $path, $profile)];
         }
 
         foreach ($this->httpSettings() as [$origin, $id, $settings]) {
@@ -202,6 +200,31 @@ final readonly class ConfiguredPublications
         }
     }
 
+    /** @return iterable<array{string, ServicePath}> */
+    private function externalServices(): iterable
+    {
+        foreach ($this->endpointSettings() as $endpoint) {
+            if (!$endpoint['enabled'] || $endpoint['mode'] !== 'external') {
+                continue;
+            }
+            $origin = $endpoint['origin'];
+            $paths = self::externalPaths($endpoint['id']);
+            foreach ($paths as $path) {
+                yield [$origin, $path];
+            }
+        }
+    }
+
+    /** @return list<ServicePath> */
+    private static function externalPaths(string $id): array
+    {
+        return match (true) {
+            $id === 'ashrae' && class_exists(Ashrae::class) => [Ashrae::path()],
+            $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
+            default => [],
+        };
+    }
+
     private function assessService(
         string $origin,
         string $mode,
@@ -232,20 +255,52 @@ final readonly class ConfiguredPublications
     private function configuredServices(): iterable
     {
         foreach ($this->scopes() as $origin => $scope) {
-            foreach (['acme-challenge', 'appspecific'] as $id) {
+            foreach (['acme-challenge', 'appspecific', 'brski'] as $id) {
                 $settings = $scope['endpoints'][$id] ?? null;
                 if ($settings === null || !$settings['enabled'] || $settings['mode'] === 'external') {
                     continue;
                 }
-                if ($id === 'acme-challenge') {
-                    yield [$origin, $settings, $this->acme($origin, $settings)];
-                    continue;
-                }
-                foreach ($settings['files'] ?? [] as $name => $target) {
-                    yield [$origin, $settings, $this->applicationFile($origin, $settings['mode'], $name, $target)];
+                foreach ($this->providersFor($origin, $id, $settings) as $provider) {
+                    yield [$origin, $settings, $provider];
                 }
             }
         }
+    }
+
+    /**
+     * @param Settings $settings
+     * @return iterable<ServiceProvider>
+     */
+    private function providersFor(string $origin, string $id, array $settings): iterable
+    {
+        if ($id === 'brski') {
+            yield from $this->brski($origin, $settings);
+            return;
+        }
+        if ($id === 'acme-challenge') {
+            yield $this->acme($origin, $settings);
+            return;
+        }
+        foreach ($settings['files'] ?? [] as $name => $target) {
+            yield $this->applicationFile($origin, $settings['mode'], $name, $target);
+        }
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<Brski>
+     */
+    private function brski(string $origin, array $settings): array
+    {
+        if ($settings['mode'] === 'redirect') {
+            return [Brski::redirect($origin, $settings['location'] ?? '')];
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof BrskiHandler) {
+            throw new InvalidArgumentException('Expected a BRSKI handler tagged well_known.service.');
+        }
+
+        return Brski::providers($handler);
     }
 
     private function applicationFile(string $origin, string $mode, string $name, string $target): AppSpecific
@@ -347,7 +402,7 @@ final readonly class ConfiguredPublications
         foreach ($this->scopes() as $origin => $scope) {
             foreach ($scope['endpoints'] ?? [] as $id => $settings) {
                 if (
-                    \in_array($id, ['acme-challenge', 'appspecific'], true)
+                    \in_array($id, ['acme-challenge', 'appspecific', 'brski'], true)
                     || !$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)
                 ) {
                     continue;

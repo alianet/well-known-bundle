@@ -14,6 +14,7 @@ use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\DependencyInjection\Configuration;
 use Alianet\WellKnownBundle\Tests\Fixtures\ApplicationStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
+use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
@@ -62,7 +63,7 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $options = $id === 'acme-challenge' && $mode === PublicationMode::Redirect
+                    $options = \in_array($id, ['acme-challenge', 'brski'], true) && $mode === PublicationMode::Redirect
                         ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
                         : $settings;
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
@@ -70,6 +71,16 @@ final class ResourceCatalogTest extends TestCase
                     }
                     $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
+                    if ($id === 'brski') {
+                        $countPaths = $mode === PublicationMode::Redirect ? 1 : 12;
+                        self::assertCount($countPaths, $assessments);
+                        self::assertCount($countPaths, iterator_to_array($publications->httpRoutes()));
+                        foreach ($assessments as [, $assessment]) {
+                            self::assertSame(AssessmentStatus::Accepted, $assessment->publication);
+                        }
+                        self::assertSame([], $publications->staticPublications()[$origin]['documents']->documents);
+                        continue;
+                    }
                     self::assertCount(1, $assessments, $id);
                     self::assertSame(AssessmentStatus::Accepted, $assessments[0][1]->publication, $id);
                     $documents = $publications->staticPublications()[$origin]['documents'];
@@ -120,7 +131,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(29, $count);
+        self::assertSame(30, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -158,6 +169,7 @@ final class ResourceCatalogTest extends TestCase
         $container = new Container();
         $container->set('app.accounts.webfinger', new ProfileProvider('https://accounts.example.com/alice'));
 
+        $container->set('App\Onboarding', new Onboarding());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());
 

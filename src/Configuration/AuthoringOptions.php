@@ -79,15 +79,18 @@ final class AuthoringOptions
             'optionsByEndpoint' => [
                 'appspecific' => ['dynamic' => ['files'], 'redirect' => ['files'], 'external' => []],
                 'ashrae' => ['external' => []],
+                'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
                 'acme-challenge' => ['provider'],
                 'appspecific' => ['files'],
+                'brski' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
                 Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
             ],
             'enabledDynamicRequirements' => [
+                'brski' => ['required' => ['provider'], 'description' => 'Service ID of a tagged BRSKI handler.'],
                 'appspecific' => [
                     'required' => ['files'],
                     'description' => 'Map reverse DNS file names to tagged application store IDs.',
@@ -104,6 +107,7 @@ final class AuthoringOptions
                 Route::MatrixServer->value => ['required' => ['server'], 'alternative' => 'fields'],
             ],
             'redirectRequirements' => [
+                'brski' => ['required' => ['location'], 'format' => 'https-origin', 'operation' => 'requestvoucher'],
                 'appspecific' => ['required' => ['files'], 'format' => 'name-to-https-origin'],
                 'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],

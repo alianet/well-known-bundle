@@ -1,0 +1,16 @@
+services:
+    app.onboarding:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\Onboarding
+        autoconfigure: true
+
+well_known:
+    origin: https://registrar.example
+    endpoints:
+        brski: { enabled: true, mode: dynamic, provider: app.onboarding }
+    hosts:
+        redirect.example:
+            endpoints:
+                brski: { enabled: true, mode: redirect, location: https://registrar.example }
+        external.example:
+            endpoints:
+                brski: { enabled: true, mode: external }
