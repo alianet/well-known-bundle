@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check the guide index, shared guide text and README rows against installed Core during QA.
 - Select endpoint defaults from Core and warn about unknown external or disabled IDs.
 - Accept dynamic Matrix discovery fields alongside support for the existing inline syntax.
 - Add catalog listing and description, read-only generation checks and manifest-based cleanup.
