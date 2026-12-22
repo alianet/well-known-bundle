@@ -22,6 +22,7 @@ use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\CmpHandler;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -224,11 +225,20 @@ final readonly class ConfiguredPublications
     private static function externalPaths(string $id): array
     {
         return match (true) {
+            $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
+            $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
+            default => self::externalOnlyPaths($id),
+        };
+    }
+
+    /** @return list<ServicePath> */
+    private static function externalOnlyPaths(string $id): array
+    {
+        return match (true) {
             $id === 'ashrae' && class_exists(Ashrae::class) => [Ashrae::path()],
             $id === 'coap' && class_exists(Coap::class) => [Coap::path()],
             $id === 'coap-eap' && class_exists(CoapEap::class) => [CoapEap::path()],
-            $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
-            $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
+            $id === 'dots' && class_exists(Dots::class) => [Dots::path()],
             default => [],
         };
     }

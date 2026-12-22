@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record external DOTS ownership without a Symfony route or file.
+
 - Record CoAP-EAP ownership in external mode without routes or files.
 
 - Record external CoAP WebSocket ownership without a route or file.

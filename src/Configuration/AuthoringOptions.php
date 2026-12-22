@@ -9,6 +9,7 @@ use Alianet\WellKnown\Configuration\AuthoringSchema;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Route;
 
 final class AuthoringOptions
@@ -34,6 +35,7 @@ final class AuthoringOptions
             $id === 'ashrae' && class_exists(Ashrae::class) => Ashrae::NOTICE,
             $id === 'coap' && class_exists(Coap::class) => Coap::NOTICE,
             $id === 'coap-eap' && class_exists(CoapEap::class) => CoapEap::NOTICE,
+            $id === 'dots' && class_exists(Dots::class) => Dots::NOTICE,
             default => null,
         };
     }
@@ -94,6 +96,7 @@ final class AuthoringOptions
                 'ashrae' => ['external' => []],
                 'coap' => ['external' => []],
                 'coap-eap' => ['external' => []],
+                'dots' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
             ],

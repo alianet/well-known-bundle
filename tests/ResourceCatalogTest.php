@@ -52,6 +52,13 @@ final class ResourceCatalogTest extends TestCase
             $external = self::configure('https://example.com', $id, ['enabled' => true, 'mode' => 'external']);
             self::assertSame([], iterator_to_array($external->httpRoutes()));
             self::assertSame([], $external->staticPublications()['https://example.com']['documents']->documents);
+            if ($id === 'dots') {
+                $results = iterator_to_array($external->assessments());
+                self::assertCount(1, $results);
+                self::assertSame(PublicationMode::External, $results[0][1]->mode);
+                $expected = '/.well-known/dots/{operation}';
+                self::assertSame($expected, $results[0][1]->path);
+            }
             if ($resource->publicationModes() === []) {
                 continue;
             }
