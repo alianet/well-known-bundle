@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'coap', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'coap', 'coap-eap', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }

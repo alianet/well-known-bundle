@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record CoAP-EAP ownership in external mode without routes or files.
+
 - Record external CoAP WebSocket ownership without a route or file.
 
 - Connect CMP handlers and temporary redirects to per-origin configuration.
