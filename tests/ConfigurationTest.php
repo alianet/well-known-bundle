@@ -390,6 +390,7 @@ final class ConfigurationTest extends TestCase
             'change-password' => ['mode' => 'static'],
             'webfinger' => ['mode' => 'redirect'],
             'related-website-set.json' => ['mode' => 'redirect'],
+            'tpcd/grace-period.json' => ['mode' => 'redirect'],
             'typo' => ['mode' => 'dynamic'],
         ] as $id => $settings) {
             try {

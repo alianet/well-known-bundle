@@ -23,6 +23,25 @@ use Symfony\Component\Routing\RouterInterface;
 
 final class BundleTest extends TestCase
 {
+    public function testTpcdOnlyServesTheRegisteredFile(): void
+    {
+        $body = '{"FirstPartyOptOutPercentage":0,"other":true}';
+        $this->withApplication([
+            'origin' => 'https://example.com',
+            'endpoints' => ['tpcd/grace-period.json' => [
+                'enabled' => true,
+                'mode' => 'dynamic',
+                'fields' => ['mediaType' => 'application/json', 'content' => $body],
+            ]],
+        ], static function (TestKernel $kernel) use ($body): void {
+            $base = 'https://example.com/.well-known/tpcd';
+            self::assertSame($body, $kernel->handle(Request::create($base . '/grace-period.json'))->getContent());
+            foreach (['', '/', '/other.json'] as $suffix) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $suffix))->getStatusCode());
+            }
+        });
+    }
+
     /** @return iterable<string, array{array{}|null}> */
     public static function inactiveConfigurations(): iterable
     {

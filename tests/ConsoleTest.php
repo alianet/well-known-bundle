@@ -31,6 +31,10 @@ final class ConsoleTest extends TestCase
             'mediaType' => 'application/json',
             'content' => (string) file_get_contents(__DIR__ . '/Fixtures/attestations.json'),
         ]);
+        $this->checkWithdrawal('tpcd/grace-period.json', 'https://example.com', [
+            'mediaType' => 'application/json',
+            'content' => '{"ThirdPartyOptOutPercentage":50}',
+        ]);
         $this->checkWithdrawal('related-website-set.json', 'https://example.com', [
             'mediaType' => 'application/json',
             'role' => 'primary',

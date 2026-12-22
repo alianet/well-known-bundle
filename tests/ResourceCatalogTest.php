@@ -189,13 +189,13 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(43, $count);
+        self::assertSame(44, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
     private static function example(string $id): array
     {
-        $guide = __DIR__ . '/../docs/standards/' . str_replace('/', '-', $id) . '.md';
+        $guide = __DIR__ . '/../docs/standards/' . ($id === 'tpcd/grace-period.json' ? 'tpcd' : str_replace('/', '-', $id)) . '.md';
         $contents = (string) file_get_contents($guide);
         if (preg_match('/```yaml\n(.*?)```/s', $contents, $matches) !== 1) {
             self::fail('Missing YAML example for ' . $id);
