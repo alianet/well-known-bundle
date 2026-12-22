@@ -90,7 +90,7 @@ final class AuthoringOptions
             'defaultMode' => self::DEFAULT_MODE,
             'defaultModesById' => $defaults,
             'defaultEnabled' => self::DEFAULT_ENABLED,
-            'optionTypes' => ['fields' => 'object', 'files' => 'object', 'profiles' => 'list<string>'] + array_fill_keys(self::scalarOptions(), 'string'),
+            'optionTypes' => ['fields' => 'object', 'files' => 'object', 'profiles' => 'list<string>', 'labels' => 'list<string>'] + array_fill_keys(self::scalarOptions(), 'string'),
             'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
             'optionsByEndpoint' => [
@@ -102,6 +102,7 @@ final class AuthoringOptions
                 'edhoc' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
+                'est' => ['dynamic' => ['provider', 'labels'], 'redirect' => ['location', 'labels'], 'external' => []],
                 'cyclic-trigger' => ['dynamic' => ['provider'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
@@ -109,6 +110,7 @@ final class AuthoringOptions
                 'appspecific' => ['files'],
                 'brski' => ['provider'],
                 'cmp' => ['provider', 'profiles'],
+                'est' => ['provider', 'labels'],
                 'cyclic-trigger' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
@@ -117,6 +119,7 @@ final class AuthoringOptions
             'enabledDynamicRequirements' => [
                 'brski' => ['required' => ['provider'], 'description' => 'Service ID of a tagged BRSKI handler.'],
                 'cmp' => ['required' => ['provider'], 'description' => 'Service ID of a tagged CMP handler.'],
+                'est' => ['required' => ['provider'], 'description' => 'Service ID of a tagged EST handler.'],
                 'cyclic-trigger' => ['required' => ['provider'], 'description' => 'Service ID of a tagged cyclic trigger handler.'],
                 'appspecific' => [
                     'required' => ['files'],
@@ -136,6 +139,7 @@ final class AuthoringOptions
             'redirectRequirements' => [
                 'brski' => ['required' => ['location'], 'format' => 'https-origin', 'operation' => 'requestvoucher'],
                 'cmp' => ['required' => ['location'], 'format' => 'https-origin'],
+                'est' => ['required' => ['location'], 'format' => 'https-origin'],
                 'appspecific' => ['required' => ['files'], 'format' => 'name-to-https-origin'],
                 'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],

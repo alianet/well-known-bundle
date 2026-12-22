@@ -8,6 +8,7 @@ use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Cmp;
+use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
 use InvalidArgumentException;
 use LogicException;
@@ -92,6 +93,7 @@ final class Configuration implements ConfigurationInterface
         $options->enumNode('mode')->values(array_keys(AuthoringOptions::MODES));
         $options->variableNode('files');
         $options->variableNode('profiles');
+        $options->variableNode('labels');
         $fields = $options->arrayNode('fields')->normalizeKeys(false)->useAttributeAsKey('name');
         $fields->variablePrototype();
         $fields->validate()
@@ -156,7 +158,7 @@ final class Configuration implements ConfigurationInterface
             self::validateHandlerOptions($id, $settings);
             return;
         }
-        if ($id === 'brski' || $id === 'cmp') {
+        if (\in_array($id, ['brski', 'cmp', 'est'], true)) {
             self::validateHandlerOptions(strtoupper($id), $settings);
             return;
         }
@@ -178,6 +180,10 @@ final class Configuration implements ConfigurationInterface
             throw new InvalidConfigurationException('Unsupported publication mode for ' . $name . '. Use dynamic, redirect or external.');
         }
         $key = $keys[$mode];
+        if ($name === 'EST' && $mode !== 'external' && \array_key_exists('labels', $settings)) {
+            self::validateLabels($settings['labels']);
+            unset($settings['labels']);
+        }
         if ($name === 'CMP' && $mode !== 'external' && \array_key_exists('profiles', $settings)) {
             self::validateProfiles($settings['profiles']);
             unset($settings['profiles']);
@@ -187,6 +193,18 @@ final class Configuration implements ConfigurationInterface
         }
         if ($settings['enabled'] === true && $key !== null && ($settings[$key] ?? '') === '') {
             throw new InvalidConfigurationException($name . ' requires a non-empty ' . $key . '.');
+        }
+    }
+
+    private static function validateLabels(mixed $labels): void
+    {
+        if (!class_exists(Est::class)) {
+            throw new InvalidConfigurationException('EST labels require compatible Core.');
+        }
+        try {
+            Est::paths($labels);
+        } catch (InvalidArgumentException $exception) {
+            throw new InvalidConfigurationException('Invalid EST labels.', previous: $exception);
         }
     }
 

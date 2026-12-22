@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support tagged EST applications, HTTPS redirects and external ownership.
+
 - Support external EDHOC ownership without a route or file.
 
 - Record external DOTS ownership without a Symfony route or file.

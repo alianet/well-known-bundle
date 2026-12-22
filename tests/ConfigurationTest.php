@@ -40,6 +40,46 @@ final class ConfigurationTest extends TestCase
         $publications->createServiceResolver();
     }
 
+    public function testEstTransportProfiles(): void
+    {
+        foreach (['development', 'testing', 'strict'] as $profile) {
+            $publications = new ConfiguredPublications([
+                'origin' => 'http://enrollment:8080',
+                'validation_profile' => $profile,
+                'endpoints' => ['est' => ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://ca.example']],
+            ], new Container());
+            if ($profile === 'strict') {
+                $this->expectException(InvalidArgumentException::class);
+                $this->expectExceptionMessage('HTTPS');
+            }
+            self::assertCount(4, iterator_to_array($publications->httpRoutes()));
+        }
+    }
+
+    public function testEstRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['provider' => 'x', 'labels' => ['cacerts']], ['provider' => 'x', 'labels' => 'invalid'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['est' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid EST options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('EST', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['est' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testCmpRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -249,6 +289,7 @@ final class ConfigurationTest extends TestCase
             'appspecific' => ['files'],
             'brski' => ['provider'],
             'cmp' => ['provider', 'profiles'],
+            'est' => ['provider', 'labels'],
             'cyclic-trigger' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],

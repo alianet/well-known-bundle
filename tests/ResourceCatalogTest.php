@@ -15,6 +15,7 @@ use Alianet\WellKnownBundle\DependencyInjection\Configuration;
 use Alianet\WellKnownBundle\Tests\Fixtures\ApplicationStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\CmpApplication;
+use Alianet\WellKnownBundle\Tests\Fixtures\EstApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
@@ -72,7 +73,7 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp'], true) && $mode === PublicationMode::Redirect
+                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp', 'est'], true) && $mode === PublicationMode::Redirect
                         ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
                         : $settings;
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
@@ -87,10 +88,13 @@ final class ResourceCatalogTest extends TestCase
                         self::assertSame([], $publications->staticPublications()[$origin]['documents']->documents);
                         continue;
                     }
-                    if ($id === 'brski' || $id === 'cmp') {
+                    if (\in_array($id, ['brski', 'cmp', 'est'], true)) {
                         $countPaths = $mode === PublicationMode::Redirect ? 1 : 12;
                         if ($id === 'cmp') {
                             $countPaths = $mode === PublicationMode::Redirect ? 11 : 22;
+                        }
+                        if ($id === 'est') {
+                            $countPaths = $mode === PublicationMode::Redirect ? 4 : 8;
                         }
                         self::assertCount($countPaths, $assessments);
                         self::assertCount($countPaths, iterator_to_array($publications->httpRoutes()));
@@ -150,7 +154,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(32, $count);
+        self::assertSame(33, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -190,6 +194,7 @@ final class ResourceCatalogTest extends TestCase
 
         $container->set('App\Onboarding', new Onboarding());
         $container->set('app.cmp', new CmpApplication());
+        $container->set('app.est', new EstApplication());
         $container->set('app.trigger', new TriggerApplication());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());

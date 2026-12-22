@@ -1,0 +1,16 @@
+services:
+    app.est:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\EstApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://registrar.example
+    endpoints:
+        est: { enabled: true, mode: dynamic, provider: app.est, labels: [devices] }
+    hosts:
+        redirect.example:
+            endpoints:
+                est: { enabled: true, mode: redirect, location: https://registrar.example, labels: [devices] }
+        external.example:
+            endpoints:
+                est: { enabled: true, mode: external }

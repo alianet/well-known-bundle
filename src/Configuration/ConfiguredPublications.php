@@ -28,6 +28,8 @@ use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
+use Alianet\WellKnown\Http\Est;
+use Alianet\WellKnown\Http\EstHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -49,6 +51,7 @@ use Symfony\Component\Routing\RouterInterface;
  *     enabled: bool,
  *     mode: string,
  *     profiles?: list<string>,
+ *     labels?: list<string>,
  *     files?: array<string, string>,
  *     fields?: array<array-key, mixed>,
  *     route?: string,
@@ -71,7 +74,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -232,6 +235,7 @@ final readonly class ConfiguredPublications
         return match (true) {
             $id === 'cyclic-trigger' && class_exists(CyclicTrigger::class) => [CyclicTrigger::path()],
             $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
+            $id === 'est' && class_exists(Est::class) => Est::paths(),
             $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
             default => self::externalOnlyPaths($id),
         };
@@ -298,22 +302,22 @@ final readonly class ConfiguredPublications
      */
     private function providersFor(string $origin, string $id, array $settings): iterable
     {
-        if ($id === 'cyclic-trigger') {
-            yield $this->cyclicTrigger($settings['provider'] ?? '');
-            return;
-        }
-        if ($id === 'cmp') {
-            yield from $this->cmp($origin, $settings);
-            return;
-        }
-        if ($id === 'brski') {
-            yield from $this->brski($origin, $settings);
-            return;
-        }
-        if ($id === 'acme-challenge') {
-            yield $this->acme($origin, $settings);
-            return;
-        }
+        return match ($id) {
+            'cyclic-trigger' => [$this->cyclicTrigger($settings['provider'] ?? '')],
+            'est' => $this->est($origin, $settings),
+            'cmp' => $this->cmp($origin, $settings),
+            'brski' => $this->brski($origin, $settings),
+            'acme-challenge' => [$this->acme($origin, $settings)],
+            default => $this->applicationFiles($origin, $settings),
+        };
+    }
+
+    /**
+     * @param Settings $settings
+     * @return iterable<AppSpecific>
+     */
+    private function applicationFiles(string $origin, array $settings): iterable
+    {
         foreach ($settings['files'] ?? [] as $name => $target) {
             yield $this->applicationFile($origin, $settings['mode'], $name, $target);
         }
@@ -327,6 +331,23 @@ final readonly class ConfiguredPublications
         }
 
         return new CyclicTrigger($handler);
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<Est>
+     */
+    private function est(string $origin, array $settings): array
+    {
+        if ($settings['mode'] === 'redirect') {
+            return Est::redirects($origin, $settings['location'] ?? '', $settings['labels'] ?? []);
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof EstHandler) {
+            throw new InvalidArgumentException('Expected an EST handler tagged well_known.service.');
+        }
+
+        return Est::providers($handler, $settings['labels'] ?? []);
     }
 
     /**

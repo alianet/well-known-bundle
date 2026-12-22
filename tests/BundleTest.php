@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -73,6 +73,41 @@ final class BundleTest extends TestCase
                 $request = Request::create('https://' . $host . $path, 'POST', server: $server, content: '{}');
                 self::assertSame(404, $kernel->handle($request)->getStatusCode());
             }
+        });
+    }
+
+    public function testEstDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/est.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://registrar.example/.well-known/est';
+            $url = $base . '/devices/simpleenroll';
+            $server = ['CONTENT_TYPE' => 'application/pkcs10'];
+            $challenge = $kernel->handle(Request::create($url, 'POST', server: $server, content: 'MAA='));
+            self::assertSame(401, $challenge->getStatusCode());
+            self::assertSame('Bearer realm="CA"', $challenge->headers->get('WWW-Authenticate'));
+            $server['HTTP_AUTHORIZATION'] = 'Bearer sample';
+            $response = $kernel->handle(Request::create($url, 'POST', server: $server, content: 'MAA='));
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame('MAA=', $response->getContent());
+            self::assertSame('application/pkcs7-mime; smime-type=certs-only', $response->headers->get('Content-Type'));
+            self::assertStringNotContainsString('Bearer sample', (string) $response);
+            self::assertSame(404, $kernel->handle(Request::create($base))->getStatusCode());
+            self::assertSame(200, $kernel->handle(Request::create($base . '/cacerts'))->getStatusCode());
+            self::assertSame('', $kernel->handle(Request::create($base . '/cacerts', 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($url, 'HEAD'))->getStatusCode());
+            self::assertSame(415, $kernel->handle(Request::create($url, 'POST', content: '{}'))->getStatusCode());
+            $large = Request::create($url, 'POST', server: $server, content: str_repeat('a', 1048577));
+            self::assertSame(413, $kernel->handle($large)->getStatusCode());
+            foreach (['/other/cacerts', '/cacerts/csrattrs', '/devices/unknown', '/%64evices/cacerts'] as $suffix) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $suffix))->getStatusCode());
+            }
+            foreach (['registrar.example:8443', 'external.example', 'unknown.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/est/cacerts'))->getStatusCode());
+            }
+            $target = str_replace('registrar.example', 'redirect.example', $url);
+            $redirect = $kernel->handle(Request::create($target . '?ignored', 'POST', server: $server, content: 'MAA='));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame($url, $redirect->headers->get('Location'));
         });
     }
 
