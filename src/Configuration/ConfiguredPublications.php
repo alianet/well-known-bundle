@@ -30,6 +30,8 @@ use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\EstHandler;
+use Alianet\WellKnown\Http\Genid;
+use Alianet\WellKnown\Http\GenidHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -74,7 +76,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -236,6 +238,7 @@ final readonly class ConfiguredPublications
             $id === 'cyclic-trigger' && class_exists(CyclicTrigger::class) => [CyclicTrigger::path()],
             $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
             $id === 'est' && class_exists(Est::class) => Est::paths(),
+            $id === 'genid' && class_exists(Genid::class) => [Genid::path()],
             $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
             default => self::externalOnlyPaths($id),
         };
@@ -303,8 +306,9 @@ final readonly class ConfiguredPublications
     private function providersFor(string $origin, string $id, array $settings): iterable
     {
         return match ($id) {
-            'cyclic-trigger' => [$this->cyclicTrigger($settings['provider'] ?? '')],
+            'cyclic-trigger' => [$this->cyclicTrigger($settings)],
             'est' => $this->est($origin, $settings),
+            'genid' => [$this->genid($settings)],
             'cmp' => $this->cmp($origin, $settings),
             'brski' => $this->brski($origin, $settings),
             'acme-challenge' => [$this->acme($origin, $settings)],
@@ -323,9 +327,10 @@ final readonly class ConfiguredPublications
         }
     }
 
-    private function cyclicTrigger(string $provider): CyclicTrigger
+    /** @param Settings $settings */
+    private function cyclicTrigger(array $settings): CyclicTrigger
     {
-        $handler = $this->taggedService($provider);
+        $handler = $this->taggedService($settings['provider'] ?? '');
         if (!$handler instanceof CyclicTriggerHandler) {
             throw new InvalidArgumentException('Expected a cyclic trigger handler tagged well_known.service.');
         }
@@ -395,6 +400,20 @@ final readonly class ConfiguredPublications
         }
 
         return AppSpecific::publish($name, $store);
+    }
+
+    /** @param Settings $settings */
+    private function genid(array $settings): Genid
+    {
+        if ($settings['mode'] === 'redirect') {
+            return new Genid($settings['location'] ?? '');
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof GenidHandler) {
+            throw new InvalidArgumentException('Expected a genid handler tagged well_known.service.');
+        }
+
+        return new Genid($handler);
     }
 
     /** @param Settings $settings */

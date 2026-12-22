@@ -1,0 +1,16 @@
+services:
+    app.genid:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\GenidApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://data.example
+    endpoints:
+        genid: { enabled: true, mode: dynamic, provider: app.genid }
+    hosts:
+        redirect.example:
+            endpoints:
+                genid: { enabled: true, mode: redirect, location: /rdf }
+        external.example:
+            endpoints:
+                genid: { enabled: true, mode: external }

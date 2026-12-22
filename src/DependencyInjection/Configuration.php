@@ -158,7 +158,7 @@ final class Configuration implements ConfigurationInterface
             self::validateHandlerOptions($id, $settings);
             return;
         }
-        if (\in_array($id, ['brski', 'cmp', 'est'], true)) {
+        if (\in_array($id, ['brski', 'cmp', 'est', 'genid'], true)) {
             self::validateHandlerOptions(strtoupper($id), $settings);
             return;
         }

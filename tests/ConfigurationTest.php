@@ -56,6 +56,30 @@ final class ConfigurationTest extends TestCase
         }
     }
 
+    public function testGenidRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/rdf'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['genid' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid GENID options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('GENID', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['genid' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testEstRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -290,6 +314,7 @@ final class ConfigurationTest extends TestCase
             'brski' => ['provider'],
             'cmp' => ['provider', 'profiles'],
             'est' => ['provider', 'labels'],
+            'genid' => ['provider'],
             'cyclic-trigger' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],

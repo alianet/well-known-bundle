@@ -103,6 +103,7 @@ final class AuthoringOptions
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
                 'est' => ['dynamic' => ['provider', 'labels'], 'redirect' => ['location', 'labels'], 'external' => []],
+                'genid' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cyclic-trigger' => ['dynamic' => ['provider'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
@@ -111,6 +112,7 @@ final class AuthoringOptions
                 'brski' => ['provider'],
                 'cmp' => ['provider', 'profiles'],
                 'est' => ['provider', 'labels'],
+                'genid' => ['provider'],
                 'cyclic-trigger' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
@@ -120,6 +122,7 @@ final class AuthoringOptions
                 'brski' => ['required' => ['provider'], 'description' => 'Service ID of a tagged BRSKI handler.'],
                 'cmp' => ['required' => ['provider'], 'description' => 'Service ID of a tagged CMP handler.'],
                 'est' => ['required' => ['provider'], 'description' => 'Service ID of a tagged EST handler.'],
+                'genid' => ['required' => ['provider'], 'description' => 'Service ID of a tagged genid handler.'],
                 'cyclic-trigger' => ['required' => ['provider'], 'description' => 'Service ID of a tagged cyclic trigger handler.'],
                 'appspecific' => [
                     'required' => ['files'],
@@ -140,6 +143,7 @@ final class AuthoringOptions
                 'brski' => ['required' => ['location'], 'format' => 'https-origin', 'operation' => 'requestvoucher'],
                 'cmp' => ['required' => ['location'], 'format' => 'https-origin'],
                 'est' => ['required' => ['location'], 'format' => 'https-origin'],
+                'genid' => ['required' => ['location'], 'format' => 'safe-redirect-base'],
                 'appspecific' => ['required' => ['files'], 'format' => 'name-to-https-origin'],
                 'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],

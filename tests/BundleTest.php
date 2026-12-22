@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -73,6 +73,26 @@ final class BundleTest extends TestCase
                 $request = Request::create('https://' . $host . $path, 'POST', server: $server, content: '{}');
                 self::assertSame(404, $kernel->handle($request)->getStatusCode());
             }
+        });
+    }
+
+    public function testGenidDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/genid.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://data.example/.well-known/genid/';
+            $get = $kernel->handle(Request::create($base . 'node'));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('[]', $get->getContent());
+            self::assertSame('application/ld+json', $get->headers->get('Content-Type'));
+            self::assertSame('', $kernel->handle(Request::create($base . 'node', 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . 'node', 'POST'))->getStatusCode());
+            self::assertSame(404, $kernel->handle(Request::create($base . 'missing'))->getStatusCode());
+            foreach (['external.example', 'other.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/genid/node'))->getStatusCode());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/genid/node?ignored=1'));
+            self::assertSame(303, $redirect->getStatusCode());
+            self::assertSame('/rdf/node', $redirect->headers->get('Location'));
         });
     }
 

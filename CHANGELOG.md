@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support tagged genid handlers, checked redirect bases and external ownership.
+
 - Support tagged EST applications, HTTPS redirects and external ownership.
 
 - Support external EDHOC ownership without a route or file.

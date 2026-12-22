@@ -51,6 +51,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | --- | --- | --- | --- | --- | --- | --- |
 | `/.well-known/atproto-did` | AT Protocol handle to DID mapping. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/atproto-did.md) |
 | `/.well-known/did.json` | Domain-level did:web identity document. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/did.json.md) |
+| `/.well-known/genid/{id}` | RDF Skolem IRI lookup for replaced blank nodes. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/genid.md) |
 | `/.well-known/jwks.json` | Public JSON Web Key Set at a conventional path. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/jwks.json.md) |
 | `/.well-known/nostr.json` | Nostr names, public keys and relay hints with browser CORS. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/nostr.json.md) |
 | `/.well-known/oauth-authorization-server` | OAuth authorization server metadata. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/oauth-authorization-server.md) |

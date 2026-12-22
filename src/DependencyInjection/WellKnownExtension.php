@@ -10,6 +10,7 @@ use Alianet\WellKnown\Http\BrskiHandler;
 use Alianet\WellKnown\Http\CmpHandler;
 use Alianet\WellKnown\Http\CyclicTriggerHandler;
 use Alianet\WellKnown\Http\EstHandler;
+use Alianet\WellKnown\Http\GenidHandler;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
@@ -34,7 +35,7 @@ final class WellKnownExtension extends Extension
     {
         /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
-        foreach ([CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
+        foreach ([CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, GenidHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
             if (!interface_exists($contract)) {
                 continue;
             }
