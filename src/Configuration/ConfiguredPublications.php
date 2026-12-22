@@ -32,6 +32,8 @@ use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\EstHandler;
 use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\GenidHandler;
+use Alianet\WellKnown\Http\Hoba;
+use Alianet\WellKnown\Http\HobaHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -76,7 +78,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'hoba', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -239,6 +241,7 @@ final readonly class ConfiguredPublications
             $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
             $id === 'est' && class_exists(Est::class) => Est::paths(),
             $id === 'genid' && class_exists(Genid::class) => [Genid::path()],
+            $id === 'hoba' && class_exists(Hoba::class) => Hoba::paths(),
             $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
             default => self::externalOnlyPaths($id),
         };
@@ -306,13 +309,26 @@ final readonly class ConfiguredPublications
     private function providersFor(string $origin, string $id, array $settings): iterable
     {
         return match ($id) {
-            'cyclic-trigger' => [$this->cyclicTrigger($settings)],
             'est' => $this->est($origin, $settings),
-            'genid' => [$this->genid($settings)],
             'cmp' => $this->cmp($origin, $settings),
             'brski' => $this->brski($origin, $settings),
             'acme-challenge' => [$this->acme($origin, $settings)],
-            default => $this->applicationFiles($origin, $settings),
+            'appspecific' => $this->applicationFiles($origin, $settings),
+            default => $this->handlerProviders($id, $settings),
+        };
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<ServiceProvider>
+     */
+    private function handlerProviders(string $id, array $settings): array
+    {
+        return match ($id) {
+            'cyclic-trigger' => [$this->cyclicTrigger($settings)],
+            'genid' => [$this->genid($settings)],
+            'hoba' => $this->hoba($settings),
+            default => throw new InvalidArgumentException('Unsupported service handler.'),
         };
     }
 
@@ -400,6 +416,23 @@ final readonly class ConfiguredPublications
         }
 
         return AppSpecific::publish($name, $store);
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<Hoba>
+     */
+    private function hoba(array $settings): array
+    {
+        if ($settings['mode'] === 'redirect') {
+            return Hoba::providers($settings['location'] ?? '');
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof HobaHandler) {
+            throw new InvalidArgumentException('Expected a HOBA handler tagged well_known.service.');
+        }
+
+        return Hoba::providers($handler);
     }
 
     /** @param Settings $settings */

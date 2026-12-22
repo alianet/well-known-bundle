@@ -1,0 +1,16 @@
+services:
+    app.hoba:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\HobaApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://auth.example
+    endpoints:
+        hoba: { enabled: true, mode: dynamic, provider: app.hoba }
+    hosts:
+        redirect.example:
+            endpoints:
+                hoba: { enabled: true, mode: redirect, location: /auth }
+        external.example:
+            endpoints:
+                hoba: { enabled: true, mode: external }

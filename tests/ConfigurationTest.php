@@ -40,6 +40,22 @@ final class ConfigurationTest extends TestCase
         $publications->createServiceResolver();
     }
 
+    public function testHobaTransportProfiles(): void
+    {
+        foreach (['development', 'testing', 'strict'] as $profile) {
+            $publications = new ConfiguredPublications([
+                'origin' => 'http://auth:8080',
+                'validation_profile' => $profile,
+                'endpoints' => ['hoba' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/auth']],
+            ], new Container());
+            if ($profile === 'strict') {
+                $this->expectException(InvalidArgumentException::class);
+                $this->expectExceptionMessage('HTTPS');
+            }
+            self::assertCount(3, iterator_to_array($publications->httpRoutes()));
+        }
+    }
+
     public function testEstTransportProfiles(): void
     {
         foreach (['development', 'testing', 'strict'] as $profile) {
@@ -54,6 +70,30 @@ final class ConfigurationTest extends TestCase
             }
             self::assertCount(4, iterator_to_array($publications->httpRoutes()));
         }
+    }
+
+    public function testHobaRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/auth'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['hoba' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid HOBA options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('HOBA', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['hoba' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
     }
 
     public function testGenidRequiresExplicitHandlerOrDestination(): void
@@ -315,6 +355,7 @@ final class ConfigurationTest extends TestCase
             'cmp' => ['provider', 'profiles'],
             'est' => ['provider', 'labels'],
             'genid' => ['provider'],
+            'hoba' => ['provider'],
             'cyclic-trigger' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],

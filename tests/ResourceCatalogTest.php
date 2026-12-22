@@ -17,6 +17,7 @@ use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\CmpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\EstApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\GenidApplication;
+use Alianet\WellKnownBundle\Tests\Fixtures\HobaApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
@@ -80,6 +81,9 @@ final class ResourceCatalogTest extends TestCase
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
                         $options['files'] = ['com.example.info.json' => 'https://validation.example'];
                     }
+                    if ($id === 'hoba' && $mode === PublicationMode::Redirect) {
+                        $options = ['enabled' => true, 'mode' => 'redirect', 'location' => '/auth'];
+                    }
                     $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
                     if ($id === 'cyclic-trigger') {
@@ -89,13 +93,16 @@ final class ResourceCatalogTest extends TestCase
                         self::assertSame([], $publications->staticPublications()[$origin]['documents']->documents);
                         continue;
                     }
-                    if (\in_array($id, ['brski', 'cmp', 'est'], true)) {
+                    if (\in_array($id, ['brski', 'cmp', 'est', 'hoba'], true)) {
                         $countPaths = $mode === PublicationMode::Redirect ? 1 : 12;
                         if ($id === 'cmp') {
                             $countPaths = $mode === PublicationMode::Redirect ? 11 : 22;
                         }
                         if ($id === 'est') {
                             $countPaths = $mode === PublicationMode::Redirect ? 4 : 8;
+                        }
+                        if ($id === 'hoba') {
+                            $countPaths = 3;
                         }
                         self::assertCount($countPaths, $assessments);
                         self::assertCount($countPaths, iterator_to_array($publications->httpRoutes()));
@@ -163,7 +170,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(34, $count);
+        self::assertSame(35, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -205,6 +212,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.cmp', new CmpApplication());
         $container->set('app.est', new EstApplication());
         $container->set('app.genid', new GenidApplication());
+        $container->set('app.hoba', new HobaApplication());
         $container->set('app.trigger', new TriggerApplication());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());

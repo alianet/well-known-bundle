@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -73,6 +73,33 @@ final class BundleTest extends TestCase
                 $request = Request::create('https://' . $host . $path, 'POST', server: $server, content: '{}');
                 self::assertSame(404, $kernel->handle($request)->getStatusCode());
             }
+        });
+    }
+
+    public function testHobaDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/hoba.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://auth.example/.well-known/hoba/';
+            $result = $kernel->handle(Request::create($base . 'getchal', 'POST'));
+            self::assertSame(200, $result->getStatusCode());
+            self::assertSame('YWJj', $result->getContent());
+            self::assertTrue($result->headers->hasCacheControlDirective('no-store'));
+            foreach (['GET', 'HEAD', 'PUT'] as $method) {
+                self::assertSame(405, $kernel->handle(Request::create($base . 'getchal', $method))->getStatusCode());
+            }
+            self::assertSame(404, $kernel->handle(Request::create($base . 'unknown', 'POST'))->getStatusCode());
+            foreach (['external.example', 'auth.example:8443', 'other.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/hoba/getchal', 'POST'))->getStatusCode());
+            }
+            $form = 'pub=' . urlencode("-----BEGIN PUBLIC KEY-----\nMAA=\n-----END PUBLIC KEY-----");
+            $registration = $kernel->handle(Request::create($base . 'register', 'POST', content: $form));
+            self::assertSame('regok', $registration->headers->get('Hobareg'));
+            self::assertSame(403, $kernel->handle(Request::create($base . 'logout', 'POST'))->getStatusCode());
+            $server = ['HTTP_AUTHORIZATION' => 'HOBA result="YQ.Yg.Yw.ZA"'];
+            self::assertSame(204, $kernel->handle(Request::create($base . 'logout', 'POST', server: $server))->getStatusCode());
+            $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/hoba/getchal?ignored=1', 'POST'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame('/auth/getchal', $redirect->headers->get('Location'));
         });
     }
 

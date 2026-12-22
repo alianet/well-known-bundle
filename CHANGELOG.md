@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add HOBA handlers, local POST redirects and external ownership.
+
 - Support tagged genid handlers, checked redirect bases and external ownership.
 
 - Support tagged EST applications, HTTPS redirects and external ownership.
