@@ -6,6 +6,8 @@ namespace Alianet\WellKnownBundle\Configuration;
 
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Configuration\AuthoringSchema;
+use Alianet\WellKnown\Http\Ashrae;
+use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Route;
 
 final class AuthoringOptions
@@ -25,9 +27,18 @@ final class AuthoringOptions
         'external' => [],
     ];
 
+    public static function externalNotice(string $id): ?string
+    {
+        return match (true) {
+            $id === 'ashrae' && class_exists(Ashrae::class) => Ashrae::NOTICE,
+            $id === 'coap' && class_exists(Coap::class) => Coap::NOTICE,
+            default => null,
+        };
+    }
+
     public static function defaultMode(string $id): string
     {
-        if ($id === 'ashrae') {
+        if (self::externalNotice($id) !== null) {
             return 'external';
         }
 
@@ -79,6 +90,7 @@ final class AuthoringOptions
             'optionsByEndpoint' => [
                 'appspecific' => ['dynamic' => ['files'], 'redirect' => ['files'], 'external' => []],
                 'ashrae' => ['external' => []],
+                'coap' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
             ],

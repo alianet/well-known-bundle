@@ -32,6 +32,7 @@ final class ConsoleTest extends TestCase
                 'webfinger' => ['enabled' => false],
                 'matrix' => ['enabled' => true, 'mode' => 'external'],
                 'ashrae' => ['enabled' => true, 'mode' => 'external'],
+                'coap' => ['enabled' => true, 'mode' => 'external'],
                 'custom' => ['enabled' => true, 'mode' => 'external'],
                 'typo' => ['enabled' => false],
             ],
@@ -62,6 +63,8 @@ final class ConsoleTest extends TestCase
             self::assertStringNotContainsString('No managed publication', $describe->getDisplay());
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'ashrae']));
             self::assertStringContainsString('format is not validated', $describe->getDisplay());
+            self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'coap']));
+            self::assertStringContainsString('WebSocket', $describe->getDisplay());
             self::assertSame(Command::FAILURE, $describe->execute(['id' => 'typo']));
 
             $generate = new CommandTester($app->find('well-known:generate'));
@@ -71,6 +74,7 @@ final class ConsoleTest extends TestCase
                 self::assertSame(Command::SUCCESS, $tester->execute([]));
                 if ($name === 'validate') {
                     self::assertStringContainsString('format is not validated', $tester->getDisplay());
+                    self::assertStringContainsString('WebSocket', $tester->getDisplay());
                 }
                 $display = $tester->getDisplay();
                 self::assertSame(3, substr_count($display, 'unknown_resource_id'));

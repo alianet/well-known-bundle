@@ -6,7 +6,6 @@ namespace Alianet\WellKnownBundle\Console;
 
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\InvalidDocument;
-use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
 use Alianet\WellKnown\Registry\Registry;
@@ -14,6 +13,7 @@ use Alianet\WellKnown\StaticPublishing\ChangeKind;
 use Alianet\WellKnown\StaticPublishing\FilesystemGenerator;
 use Alianet\WellKnown\StaticPublishing\PublicationFailed;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
+use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use DateTimeImmutable;
 use InvalidArgumentException;
@@ -149,8 +149,9 @@ final class PublicationCommand extends Command
         $accepted = true;
         $strict = !$this->warnUnknownIds($output);
         foreach ($this->publications->assessments($now) as [$origin, $assessment]) {
-            if ($assessment->id === 'ashrae') {
-                $output->writeln(Ashrae::NOTICE);
+            $notice = AuthoringOptions::externalNotice($assessment->id);
+            if ($notice !== null) {
+                $output->writeln($notice);
             }
             foreach ($assessment->issues as $issue) {
                 $output->writeln(\sprintf(

@@ -20,6 +20,7 @@ use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\BrskiHandler;
 use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\CmpHandler;
+use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -223,6 +224,7 @@ final readonly class ConfiguredPublications
     {
         return match (true) {
             $id === 'ashrae' && class_exists(Ashrae::class) => [Ashrae::path()],
+            $id === 'coap' && class_exists(Coap::class) => [Coap::path()],
             $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
             $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
             default => [],

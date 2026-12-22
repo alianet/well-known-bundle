@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record external CoAP WebSocket ownership without a route or file.
+
 - Connect CMP handlers and temporary redirects to per-origin configuration.
 
 - Configure BRSKI handlers, voucher delegation and external ownership.
