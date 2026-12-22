@@ -26,26 +26,8 @@ final class ConsoleTest extends TestCase
 
     public function testWithdrawnRegistrationInAllModes(): void
     {
-        foreach (['static', 'dynamic', 'external'] as $mode) {
-            $settings = ['enabled' => true, 'mode' => $mode];
-            if ($mode !== 'external') {
-                $settings['fields'] = ['origins' => ['http://example.com']];
-            }
-            $this->withApplication([
-                'origin' => 'http://example.com',
-                'output_directory' => '%kernel.project_dir%/public',
-                'state_directory' => '%kernel.project_dir%/state',
-                'endpoints' => ['http-opportunistic' => $settings],
-            ], static function (TestKernel $kernel): void {
-                $app = new Application($kernel);
-                foreach (['validate', 'doctor'] as $name) {
-                    $tester = new CommandTester($app->find('well-known:' . $name));
-                    self::assertSame(Command::SUCCESS, $tester->execute([]), $tester->getDisplay());
-                    self::assertSame(1, substr_count($tester->getDisplay(), 'deprecated_registration'));
-                    self::assertSame(Command::FAILURE, $tester->execute(['--strict' => true]));
-                }
-            });
-        }
+        $this->checkWithdrawal('http-opportunistic', 'http://example.com', ['origins' => ['http://example.com']]);
+        $this->checkWithdrawal('mud', 'https://example.com', ['mediaType' => 'application/mud+json', 'content' => '{}']);
     }
 
     public function testCatalogCommandsAndUnknownIdWarnings(): void
@@ -369,6 +351,31 @@ final class ConsoleTest extends TestCase
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
             self::assertFileDoesNotExist($directory . '/state/manifest.json');
         });
+    }
+
+    /** @param array<string, mixed> $fields */
+    private function checkWithdrawal(string $id, string $origin, array $fields): void
+    {
+        foreach (['static', 'dynamic', 'external'] as $mode) {
+            $settings = ['enabled' => true, 'mode' => $mode];
+            if ($mode !== 'external') {
+                $settings['fields'] = $fields;
+            }
+            $this->withApplication([
+                'origin' => $origin,
+                'output_directory' => '%kernel.project_dir%/public',
+                'state_directory' => '%kernel.project_dir%/state',
+                'endpoints' => [$id => $settings],
+            ], static function (TestKernel $kernel): void {
+                $app = new Application($kernel);
+                foreach (['validate', 'doctor'] as $name) {
+                    $tester = new CommandTester($app->find('well-known:' . $name));
+                    self::assertSame(Command::SUCCESS, $tester->execute([]), $tester->getDisplay());
+                    self::assertSame(1, substr_count($tester->getDisplay(), 'deprecated_registration'));
+                    self::assertSame(Command::FAILURE, $tester->execute(['--strict' => true]));
+                }
+            });
+        }
     }
 
     /**

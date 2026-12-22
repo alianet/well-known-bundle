@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support static, dynamic and external mud with withdrawal warnings in validate and doctor.
+
 - Support static, dynamic and external http-opportunistic with withdrawal warnings.
 
 - Allow external Thread ownership without a Symfony route or file.
