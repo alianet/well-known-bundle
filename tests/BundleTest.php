@@ -42,12 +42,37 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testAppSpecificDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/appspecific.yaml', static function (TestKernel $kernel): void {
+            $prefix = '/.well-known/appspecific/';
+            $base = 'https://client.example' . $prefix;
+            $name = 'com.example.info.json';
+            $get = $kernel->handle(Request::create($base . $name));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('{}', $get->getContent());
+            self::assertSame('application/json', $get->headers->get('Content-Type'));
+            self::assertSame('', $kernel->handle(Request::create($base . $name, 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . $name, 'PUT'))->getStatusCode());
+            self::assertSame(413, $kernel->handle(Request::create($base . $name, content: 'x'))->getStatusCode());
+            foreach (['', 'com.example.missing', 'org.other', 'Com.example.info.json', 'com%2eexample.info.json', $name . '/x'] as $bad) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $bad))->getStatusCode());
+            }
+            foreach (['client.example:8443', 'external.example', 'unknown.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . $prefix . $name))->getStatusCode());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example' . $prefix . $name . '?unused'));
+            self::assertSame(302, $redirect->getStatusCode());
+            self::assertSame('https://files.redirect.example' . $prefix . $name, $redirect->headers->get('Location'));
         });
     }
 

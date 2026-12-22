@@ -1,0 +1,25 @@
+services:
+    app.files:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\ApplicationStore
+        tags: ['well_known.service']
+
+well_known:
+    origin: https://client.example
+    endpoints:
+        appspecific:
+            enabled: true
+            mode: dynamic
+            files:
+                com.example.info.json: app.files
+                com.example.missing: app.files
+    hosts:
+        redirect.example:
+            endpoints:
+                appspecific:
+                    enabled: true
+                    mode: redirect
+                    files:
+                        com.example.info.json: https://files.redirect.example
+        external.example:
+            endpoints:
+                appspecific: { enabled: true, mode: external }

@@ -7,10 +7,13 @@ namespace Alianet\WellKnownBundle\Configuration;
 use Alianet\WellKnown\Capability\PublicationMode;
 use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\Document;
+use Alianet\WellKnown\Document\Severity;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AcmeChallenge;
 use Alianet\WellKnown\Http\AcmeChallengeStore;
+use Alianet\WellKnown\Http\AppSpecific;
+use Alianet\WellKnown\Http\AppSpecificStore;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -32,6 +35,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @phpstan-type Settings array{
  *     enabled: bool,
  *     mode: string,
+ *     files?: array<string, string>,
  *     fields?: array<array-key, mixed>,
  *     route?: string,
  *     location?: string,
@@ -128,19 +132,8 @@ final readonly class ConfiguredPublications
             }
         }
 
-        foreach ($this->acmeSettings() as [$origin, $settings]) {
-            $service = $this->acme($origin, $settings);
-            yield [$origin, new PublicationAssessment(
-                AcmeChallenge::ID,
-                PublicationMode::from($settings['mode']),
-                $profile,
-                AssessmentStatus::NotEvaluated,
-                AssessmentStatus::Accepted,
-                AssessmentStatus::Accepted,
-                AssessmentStatus::Accepted,
-                [],
-                $service->definition()->path->template,
-            )];
+        foreach ($this->configuredServices() as [$origin, $settings, $service]) {
+            yield [$origin, $this->assessService($origin, $settings, $service, $profile)];
         }
 
         foreach ($this->httpSettings() as [$origin, $id, $settings]) {
@@ -161,8 +154,8 @@ final readonly class ConfiguredPublications
             }
         }
 
-        foreach ($this->acmeSettings() as [$origin, $settings]) {
-            $hosts[$origin][] = $this->acme($origin, $settings);
+        foreach ($this->configuredServices() as [$origin, , $service]) {
+            $hosts[$origin][] = $service;
         }
 
         return $hosts === [] ? null : new ServiceResolver($hosts, $this->validationProfile());
@@ -198,22 +191,65 @@ final readonly class ConfiguredPublications
         }
     }
 
+    /** @param Settings $settings */
+    private function assessService(
+        string $origin,
+        array $settings,
+        ServiceProvider $service,
+        ValidationProfile $profile,
+    ): PublicationAssessment {
+        $path = $service->definition()->path;
+        $issue = $service instanceof AppSpecific ? AppSpecific::originIssue(Origin::fromString($origin), $profile) : null;
+        $accepted = $issue?->severity === Severity::Error ? AssessmentStatus::Invalid : AssessmentStatus::Accepted;
+        return new PublicationAssessment(
+            $path->suffix,
+            PublicationMode::from($settings['mode']),
+            $profile,
+            AssessmentStatus::NotEvaluated,
+            $accepted,
+            $accepted,
+            $issue === null ? AssessmentStatus::Accepted : AssessmentStatus::Invalid,
+            $issue === null ? [] : [$issue],
+            $path->template,
+        );
+    }
+
     private function taggedService(string $id): mixed
     {
         return $this->services?->has($id) === true ? $this->services->get($id) : null;
     }
 
-    /** @return iterable<array{string, Settings}> */
-    private function acmeSettings(): iterable
+    /** @return iterable<array{string, Settings, ServiceProvider}> */
+    private function configuredServices(): iterable
     {
         foreach ($this->scopes() as $origin => $scope) {
-            $settings = $scope['endpoints']['acme-challenge'] ?? null;
-            if ($settings === null || !$settings['enabled'] || $settings['mode'] === 'external') {
-                continue;
+            foreach (['acme-challenge', 'appspecific'] as $id) {
+                $settings = $scope['endpoints'][$id] ?? null;
+                if ($settings === null || !$settings['enabled'] || $settings['mode'] === 'external') {
+                    continue;
+                }
+                if ($id === 'acme-challenge') {
+                    yield [$origin, $settings, $this->acme($origin, $settings)];
+                    continue;
+                }
+                foreach ($settings['files'] ?? [] as $name => $target) {
+                    yield [$origin, $settings, $this->applicationFile($origin, $settings['mode'], $name, $target)];
+                }
             }
-
-            yield [$origin, $settings];
         }
+    }
+
+    private function applicationFile(string $origin, string $mode, string $name, string $target): AppSpecific
+    {
+        if ($mode === 'redirect') {
+            return AppSpecific::redirect($name, $origin, $target);
+        }
+        $store = $this->taggedService($target);
+        if (!$store instanceof AppSpecificStore) {
+            throw new InvalidArgumentException('Expected an appspecific store tagged well_known.service.');
+        }
+
+        return AppSpecific::publish($name, $store);
     }
 
     /** @param Settings $settings */
@@ -301,7 +337,10 @@ final readonly class ConfiguredPublications
     {
         foreach ($this->scopes() as $origin => $scope) {
             foreach ($scope['endpoints'] ?? [] as $id => $settings) {
-                if ($id === 'acme-challenge' || !$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)) {
+                if (
+                    \in_array($id, ['acme-challenge', 'appspecific'], true)
+                    || !$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)
+                ) {
                     continue;
                 }
 

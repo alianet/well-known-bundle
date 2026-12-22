@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alianet\WellKnownBundle\DependencyInjection;
 
 use Alianet\WellKnown\Http\AcmeChallengeStore;
+use Alianet\WellKnown\Http\AppSpecificStore;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
@@ -29,6 +30,9 @@ final class WellKnownExtension extends Extension
     {
         /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
+        if (interface_exists(AppSpecificStore::class)) {
+            $container->registerForAutoconfiguration(AppSpecificStore::class)->addTag(self::SERVICE_TAG);
+        }
         if (interface_exists(AcmeChallengeStore::class)) {
             $container->registerForAutoconfiguration(AcmeChallengeStore::class)->addTag(self::SERVICE_TAG);
         }

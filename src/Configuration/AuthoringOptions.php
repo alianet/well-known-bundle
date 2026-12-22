@@ -69,16 +69,22 @@ final class AuthoringOptions
             'defaultMode' => self::DEFAULT_MODE,
             'defaultModesById' => $defaults,
             'defaultEnabled' => self::DEFAULT_ENABLED,
-            'optionTypes' => ['fields' => 'object'] + array_fill_keys(self::scalarOptions(), 'string'),
+            'optionTypes' => ['fields' => 'object', 'files' => 'object'] + array_fill_keys(self::scalarOptions(), 'string'),
             'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
+            'optionsByEndpoint' => ['appspecific' => ['dynamic' => ['files'], 'redirect' => ['files'], 'external' => []]],
             'dynamicInlineOptions' => [
                 'acme-challenge' => ['provider'],
+                'appspecific' => ['files'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
                 Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
             ],
             'enabledDynamicRequirements' => [
+                'appspecific' => [
+                    'required' => ['files'],
+                    'description' => 'Map reverse DNS file names to tagged application store IDs.',
+                ],
                 'acme-challenge' => [
                     'required' => ['provider'],
                     'description' => 'Service ID of a tagged ACME challenge store.',
@@ -91,6 +97,7 @@ final class AuthoringOptions
                 Route::MatrixServer->value => ['required' => ['server'], 'alternative' => 'fields'],
             ],
             'redirectRequirements' => [
+                'appspecific' => ['required' => ['files'], 'format' => 'name-to-https-origin'],
                 'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],
                 'requiredWhenEnabled' => true,

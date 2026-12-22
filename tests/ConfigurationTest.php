@@ -39,6 +39,50 @@ final class ConfigurationTest extends TestCase
         }
     }
 
+    public function testAppSpecificRequiresExplicitNames(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'],
+            ['mode' => 'dynamic', 'files' => ['a.b' => 'app.files', 'A.b' => 'other']],
+            ['mode' => 'dynamic', 'files' => ['a..b' => 'app.files']],
+            ['mode' => 'redirect', 'location' => 'https://other.example'],
+            ['mode' => 'external', 'files' => ['a.b' => 'app.files']],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['appspecific' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid application settings.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringNotContainsString('app.files', $exception->getMessage());
+            }
+        }
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        (new ConfiguredPublications([
+            'origin' => 'https://client.example',
+            'endpoints' => ['appspecific' => ['enabled' => true, 'mode' => 'dynamic', 'files' => ['a.b' => 'missing']]],
+        ], new Container()))->createServiceResolver();
+    }
+
+    public function testLocalApplicationFilesNeverPassStrictChecks(): void
+    {
+        foreach (['strict', 'testing', 'development'] as $profile) {
+            $configured = new ConfiguredPublications([
+                'origin' => 'http://localhost:8000',
+                'validation_profile' => $profile,
+                'endpoints' => ['appspecific' => [
+                    'enabled' => true,
+                    'mode' => 'redirect',
+                    'files' => ['a.b' => 'https://other.example'],
+                ]],
+            ], new Container());
+            $assessment = iterator_to_array($configured->assessments())[0][1];
+            self::assertSame('invalid', $assessment->strictLocalChecks->value);
+            self::assertSame($profile === 'strict' ? 'invalid' : 'accepted', $assessment->publication->value);
+        }
+    }
+
     public function testAcmeRequiresModeSpecificOptions(): void
     {
         foreach ([
@@ -73,6 +117,7 @@ final class ConfigurationTest extends TestCase
         $schema = AuthoringOptions::schema();
         self::assertSame([
             'acme-challenge' => ['provider'],
+            'appspecific' => ['files'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],
             'matrix/server' => ['server'],

@@ -6,7 +6,9 @@ namespace Alianet\WellKnownBundle\DependencyInjection;
 
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\ValidationProfile;
+use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
+use InvalidArgumentException;
 use LogicException;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\NodeDefinition;
@@ -87,6 +89,7 @@ final class Configuration implements ConfigurationInterface
         $options = $endpoint->children();
         $options->booleanNode('enabled')->defaultValue(AuthoringOptions::DEFAULT_ENABLED);
         $options->enumNode('mode')->values(array_keys(AuthoringOptions::MODES));
+        $options->variableNode('files');
         $fields = $options->arrayNode('fields')->normalizeKeys(false)->useAttributeAsKey('name');
         $fields->variablePrototype();
         $fields->validate()
@@ -122,9 +125,7 @@ final class Configuration implements ConfigurationInterface
     /** @param array<string, mixed> $settings */
     private static function validateSettings(string $id, array $settings): void
     {
-        if (self::hasUnexpectedOptions($settings)) {
-            throw new InvalidConfigurationException('Endpoint options do not match the publication mode.');
-        }
+        self::validateOptions($id, $settings);
         if (
             $settings['enabled'] === true && $settings['mode'] !== 'external'
             && !\in_array($settings['mode'], array_column(ResourceCatalog::get($id)?->publicationModes() ?? [], 'value'), true)
@@ -136,6 +137,41 @@ final class Configuration implements ConfigurationInterface
         }
         if (($settings['fields'] ?? []) !== [] && self::hasInlineMatrixOptions($settings)) {
             throw new InvalidConfigurationException('Use either fields or inline Matrix options.');
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function validateOptions(string $id, array $settings): void
+    {
+        if ($id === 'appspecific' && \in_array($settings['mode'], ['dynamic', 'redirect'], true)) {
+            self::validateFiles($settings);
+            return;
+        }
+        if (self::hasUnexpectedOptions($settings)) {
+            throw new InvalidConfigurationException('Endpoint options do not match the publication mode.');
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function validateFiles(array $settings): void
+    {
+        $files = $settings['files'] ?? [];
+        if (
+            !\is_array($files) || ($settings['enabled'] === true && $files === []) || ($settings['fields'] ?? []) !== []
+            || array_diff(array_keys($settings), ['mode', 'enabled', 'files', 'fields']) !== []
+            || !class_exists(AppSpecific::class)
+        ) {
+            throw new InvalidConfigurationException('Expected appspecific files with compatible Core.');
+        }
+        foreach ($files as $name => $target) {
+            if (!\is_string($name) || !\is_string($target) || trim($target) === '') {
+                throw new InvalidConfigurationException('Expected appspecific file names mapped to service IDs or origins.');
+            }
+            try {
+                AppSpecific::path($name);
+            } catch (InvalidArgumentException $exception) {
+                throw new InvalidConfigurationException($exception->getMessage(), previous: $exception);
+            }
         }
     }
 

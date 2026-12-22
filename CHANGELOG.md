@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Map exact appspecific names to tagged stores or HTTPS destinations and support external ownership.
+
 - Configure ACME HTTP-01 with a tagged challenge store, delegation or external ownership.
 
 - Autoconfigure `well_known.service` providers and import their parameterized routes per origin with bounded body reads.
