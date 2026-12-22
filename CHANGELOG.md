@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Configure ACME HTTP-01 with a tagged challenge store, delegation or external ownership.
+
 - Autoconfigure `well_known.service` providers and import their parameterized routes per origin with bounded body reads.
 - Allow Core `^0.1.0 || ^0.2.0`, show coverage in `well-known:list` and expand registration paths in `well-known:describe`.
 - Check the guide index, shared guide text and README rows against installed Core during QA.

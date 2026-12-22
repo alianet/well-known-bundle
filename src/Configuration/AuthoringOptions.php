@@ -73,11 +73,16 @@ final class AuthoringOptions
             'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
             'dynamicInlineOptions' => [
+                'acme-challenge' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
                 Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
             ],
             'enabledDynamicRequirements' => [
+                'acme-challenge' => [
+                    'required' => ['provider'],
+                    'description' => 'Service ID of a tagged ACME challenge store.',
+                ],
                 Route::WebFinger->value => [
                     'required' => ['provider'],
                     'description' => 'Service ID of a tagged WebFinger provider. Symfony resolves it at runtime.',
@@ -86,6 +91,7 @@ final class AuthoringOptions
                 Route::MatrixServer->value => ['required' => ['server'], 'alternative' => 'fields'],
             ],
             'redirectRequirements' => [
+                'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],
                 'requiredWhenEnabled' => true,
                 'description' => 'Supply a location or Symfony route name. The resolved destination is assessed by Core.',

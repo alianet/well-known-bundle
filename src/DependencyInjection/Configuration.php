@@ -131,8 +131,28 @@ final class Configuration implements ConfigurationInterface
         ) {
             throw new InvalidConfigurationException('Unsupported publication mode for endpoint ' . $id . '.');
         }
+        if ($id === 'acme-challenge' && $settings['enabled'] === true) {
+            self::validateAcme($settings);
+        }
         if (($settings['fields'] ?? []) !== [] && self::hasInlineMatrixOptions($settings)) {
             throw new InvalidConfigurationException('Use either fields or inline Matrix options.');
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function validateAcme(array $settings): void
+    {
+        if ($settings['mode'] === 'redirect' && !isset($settings['location'])) {
+            throw new InvalidConfigurationException('ACME delegation requires a fixed origin in location.');
+        }
+        if ($settings['mode'] !== 'dynamic') {
+            return;
+        }
+        if (
+            ($settings['provider'] ?? '') === '' || ($settings['fields'] ?? []) !== []
+            || self::hasInlineMatrixOptions($settings)
+        ) {
+            throw new InvalidConfigurationException('Dynamic ACME requires only a tagged store in provider.');
         }
     }
 

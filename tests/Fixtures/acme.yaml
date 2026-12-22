@@ -1,0 +1,19 @@
+services:
+    app.acme:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore
+        tags: ['well_known.service']
+
+well_known:
+    origin: http://example.org
+    endpoints:
+        acme-challenge: { enabled: true, mode: dynamic, provider: app.acme }
+    hosts:
+        other.example:
+            endpoints:
+                acme-challenge: { enabled: true, mode: dynamic, provider: app.acme }
+        redirect.example:
+            endpoints:
+                acme-challenge: { enabled: true, mode: redirect, location: 'https://validation.example' }
+        external.example:
+            endpoints:
+                acme-challenge: { enabled: true, mode: external }

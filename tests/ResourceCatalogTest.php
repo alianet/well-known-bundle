@@ -12,6 +12,7 @@ use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\DependencyInjection\Configuration;
+use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
@@ -60,7 +61,10 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $publications = self::configure($origin, $id, $settings, $profile);
+                    $options = $id === 'acme-challenge' && $mode === PublicationMode::Redirect
+                        ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
+                        : $settings;
+                    $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
                     self::assertCount(1, $assessments, $id);
                     self::assertSame(AssessmentStatus::Accepted, $assessments[0][1]->publication, $id);
@@ -76,13 +80,20 @@ final class ResourceCatalogTest extends TestCase
 
                     self::assertSame([], $documents->documents);
                     $path = $resource->basePath;
-                    self::assertSame([['origin' => $origin, 'path' => $path]], $routes);
-                    $resolver = $publications->createResolver();
+                    if ($id === 'acme-challenge') {
+                        self::assertSame([['origin' => 'http://example.org:80', 'path' => $path]], $routes);
+                        $resolver = $publications->createServiceResolver();
+                        self::assertNotNull($resolver);
+                        $path = str_replace('{token}', ChallengeStore::TOKEN, $path);
+                    } else {
+                        $resolver = $publications->createResolver();
+                        self::assertSame([['origin' => $origin, 'path' => $path]], $routes);
+                    }
                     $query = $id === 'webfinger' ? 'resource=acct%3Aalice%40accounts.example.com' : '';
                     $get = $resolver->resolve(new EndpointContext($origin, 'GET', $path, $query));
                     self::assertNotNull($get);
                     if ($mode === PublicationMode::Redirect) {
-                        self::assertSame([$settings['location']], $get->headers['Location']);
+                        self::assertSame([$id === 'acme-challenge' ? 'https://validation.example' . $path : $settings['location']], $get->headers['Location']);
                     } else {
                         self::assertSame(200, $get->statusCode, $id);
                     }
@@ -98,7 +109,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(27, $count);
+        self::assertSame(28, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -136,6 +147,8 @@ final class ResourceCatalogTest extends TestCase
         $container = new Container();
         $container->set('app.accounts.webfinger', new ProfileProvider('https://accounts.example.com/alice'));
 
-        return new ConfiguredPublications($config, $container);
+        $container->set('app.acme', new ChallengeStore());
+
+        return new ConfiguredPublications($config, $container, services: $container);
     }
 }

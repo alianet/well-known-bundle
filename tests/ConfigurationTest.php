@@ -39,6 +39,25 @@ final class ConfigurationTest extends TestCase
         }
     }
 
+    public function testAcmeRequiresModeSpecificOptions(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'],
+            ['mode' => 'dynamic', 'provider' => 'app.store', 'fields' => ['token' => 'private-token']],
+            ['mode' => 'redirect', 'route' => 'app.route'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['acme-challenge' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid ACME settings.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('ACME', $exception->getMessage());
+                self::assertStringNotContainsString('private-token', $exception->getMessage());
+            }
+        }
+    }
+
     public function testEmptyConfiguration(): void
     {
         $processor = new Processor();
@@ -53,6 +72,7 @@ final class ConfigurationTest extends TestCase
     {
         $schema = AuthoringOptions::schema();
         self::assertSame([
+            'acme-challenge' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],
             'matrix/server' => ['server'],

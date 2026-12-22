@@ -8,6 +8,7 @@ use Alianet\WellKnown\Document\InvalidDocument;
 use Alianet\WellKnown\Http\EndpointContext;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
+use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\TestKernel;
 use Alianet\WellKnownBundle\WellKnownBundle;
 use InvalidArgumentException;
@@ -47,6 +48,38 @@ final class BundleTest extends TestCase
             }
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testAcmeDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/acme.yaml', static function (TestKernel $kernel): void {
+            $prefix = '/.well-known/acme-challenge/';
+            $base = 'http://example.org' . $prefix;
+            $token = ChallengeStore::TOKEN;
+            $request = Request::create($base . $token);
+            $result = $kernel->handle($request);
+            self::assertSame(200, $result->getStatusCode());
+            self::assertSame($token . '.' . str_repeat('A', 43), $result->getContent());
+            self::assertSame('application/octet-stream', $result->headers->get('Content-Type'));
+            self::assertFalse($request->attributes->has('token'));
+            self::assertSame([], $request->attributes->get('_route_params'));
+            self::assertSame('', $kernel->handle(Request::create($base . $token, 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . $token, 'PUT'))->getStatusCode());
+            foreach (['', '..', 'a/b', '%2F', str_repeat('A', 256), strtolower($token), $token . '/bad'] as $bad) {
+                $missing = $kernel->handle(Request::create($base . $bad));
+                self::assertSame(404, $missing->getStatusCode());
+                self::assertSame('', $missing->getContent());
+            }
+            foreach (['other.example', 'external.example', 'unknown.example'] as $host) {
+                $response = $kernel->handle(Request::create('https://' . $host . $prefix . $token));
+                self::assertSame(404, $response->getStatusCode());
+                self::assertSame('', $response->getContent());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example' . $prefix . $token . '?unused'));
+            self::assertSame(302, $redirect->getStatusCode());
+            self::assertSame('https://validation.example' . $prefix . $token, $redirect->headers->get('Location'));
+            self::assertSame('application route', $kernel->handle(Request::create($base . 'application-token'))->getContent());
         });
     }
 

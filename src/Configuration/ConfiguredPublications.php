@@ -9,6 +9,8 @@ use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\Document;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Document\ValidationProfile;
+use Alianet\WellKnown\Http\AcmeChallenge;
+use Alianet\WellKnown\Http\AcmeChallengeStore;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -16,6 +18,7 @@ use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\ServiceResolver;
 use Alianet\WellKnown\Http\WebFingerProvider;
+use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\PublicationAssessment;
 use Alianet\WellKnown\Publication\PublicationAssessor;
 use DateTimeImmutable;
@@ -125,6 +128,21 @@ final readonly class ConfiguredPublications
             }
         }
 
+        foreach ($this->acmeSettings() as [$origin, $settings]) {
+            $service = $this->acme($origin, $settings);
+            yield [$origin, new PublicationAssessment(
+                AcmeChallenge::ID,
+                PublicationMode::from($settings['mode']),
+                $profile,
+                AssessmentStatus::NotEvaluated,
+                AssessmentStatus::Accepted,
+                AssessmentStatus::Accepted,
+                AssessmentStatus::Accepted,
+                [],
+                $service->definition()->path->template,
+            )];
+        }
+
         foreach ($this->httpSettings() as [$origin, $id, $settings]) {
             yield [$origin, $this->assessHttp($origin, $id, $settings, $profile, $now)];
         }
@@ -135,12 +153,16 @@ final readonly class ConfiguredPublications
         $hosts = [];
         foreach ($this->scopes() as $origin => $scope) {
             foreach ($scope['services'] ?? [] as $id) {
-                $provider = $this->services?->has($id) === true ? $this->services->get($id) : null;
+                $provider = $this->taggedService($id);
                 if (!$provider instanceof ServiceProvider) {
                     throw new InvalidArgumentException('Expected a tagged well-known service.');
                 }
                 $hosts[$origin][] = $provider;
             }
+        }
+
+        foreach ($this->acmeSettings() as [$origin, $settings]) {
+            $hosts[$origin][] = $this->acme($origin, $settings);
         }
 
         return $hosts === [] ? null : new ServiceResolver($hosts, $this->validationProfile());
@@ -174,6 +196,39 @@ final readonly class ConfiguredPublications
 
             yield ['origin' => $origin, 'path' => $path];
         }
+    }
+
+    private function taggedService(string $id): mixed
+    {
+        return $this->services?->has($id) === true ? $this->services->get($id) : null;
+    }
+
+    /** @return iterable<array{string, Settings}> */
+    private function acmeSettings(): iterable
+    {
+        foreach ($this->scopes() as $origin => $scope) {
+            $settings = $scope['endpoints']['acme-challenge'] ?? null;
+            if ($settings === null || !$settings['enabled'] || $settings['mode'] === 'external') {
+                continue;
+            }
+
+            yield [$origin, $settings];
+        }
+    }
+
+    /** @param Settings $settings */
+    private function acme(string $origin, array $settings): AcmeChallenge
+    {
+        if ($settings['mode'] === 'redirect') {
+            return AcmeChallenge::redirect($origin, $settings['location'] ?? '');
+        }
+        $id = $settings['provider'] ?? '';
+        $store = $this->taggedService($id);
+        if (!$store instanceof AcmeChallengeStore) {
+            throw new InvalidArgumentException('Expected an ACME challenge store tagged well_known.service.');
+        }
+
+        return new AcmeChallenge($store);
     }
 
     /** @param Settings $settings */
@@ -246,7 +301,7 @@ final readonly class ConfiguredPublications
     {
         foreach ($this->scopes() as $origin => $scope) {
             foreach ($scope['endpoints'] ?? [] as $id => $settings) {
-                if (!$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)) {
+                if ($id === 'acme-challenge' || !$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)) {
                     continue;
                 }
 

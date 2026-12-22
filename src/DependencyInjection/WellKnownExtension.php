@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\DependencyInjection;
 
+use Alianet\WellKnown\Http\AcmeChallengeStore;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\Console\CatalogCommand;
 use Alianet\WellKnownBundle\Console\PublicationCommand;
 use Alianet\WellKnownBundle\Http\WellKnownController;
+use Alianet\WellKnownBundle\Routing\AcmeRequestListener;
 use Alianet\WellKnownBundle\Routing\WellKnownRouteLoader;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -25,7 +27,11 @@ final class WellKnownExtension extends Extension
     /** @param array<array-key, mixed> $configs */
     public function load(array $configs, ContainerBuilder $container): void
     {
+        /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
+        if (interface_exists(AcmeChallengeStore::class)) {
+            $container->registerForAutoconfiguration(AcmeChallengeStore::class)->addTag(self::SERVICE_TAG);
+        }
         $container->registerForAutoconfiguration(ServiceProvider::class)->addTag(self::SERVICE_TAG);
         $container->registerForAutoconfiguration(WebFingerProvider::class)->addTag(self::PROVIDER_TAG);
         $container->register(ConfiguredPublications::class)
@@ -44,6 +50,15 @@ final class WellKnownExtension extends Extension
             $container->register($name, PublicationCommand::class)
                 ->setArguments([$name, new Reference(ConfiguredPublications::class)])
                 ->addTag('console.command', ['command' => $name, 'description' => $description]);
+        }
+        foreach ([$config, ...array_values($config['hosts'])] as $scope) {
+            $acme = $scope['endpoints']['acme-challenge'] ?? null;
+            if ($acme !== null && $acme['enabled'] && $acme['mode'] !== 'external') {
+                $container->register(AcmeRequestListener::class)
+                    ->setArguments([new Reference('router')])
+                    ->addTag('kernel.event_listener', ['event' => 'kernel.request', 'priority' => 33]);
+                break;
+            }
         }
         $container->register(WellKnownRouteLoader::class)
             ->setArguments([new Reference(ConfiguredPublications::class)])

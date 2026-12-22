@@ -31,7 +31,7 @@ final class WellKnownController
                 && Origin::fromString($_well_known_origin)->key() !== Origin::tryFromString($origin)?->key()
             )
         ) {
-            throw new NotFoundHttpException();
+            return self::missing($request);
         }
 
         $context = new EndpointContext(
@@ -53,10 +53,18 @@ final class WellKnownController
                 }
 
                 return $body;
-            })
-            ?? throw new NotFoundHttpException();
+            });
 
-        return EndpointResponseAdapter::toResponse($result);
+        return $result === null ? self::missing($request) : EndpointResponseAdapter::toResponse($result);
+    }
+
+    private static function missing(Request $request): Response
+    {
+        if (str_starts_with($request->getPathInfo(), '/.well-known/acme-challenge/')) {
+            return new Response('', 404, ['Cache-Control' => 'no-store']);
+        }
+
+        throw new NotFoundHttpException();
     }
 
     /**
