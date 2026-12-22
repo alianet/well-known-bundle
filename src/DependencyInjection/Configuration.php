@@ -121,6 +121,9 @@ final class Configuration implements ConfigurationInterface
                 throw new InvalidConfigurationException('Expected a string endpoint ID without control characters.');
             }
             $settings['mode'] ??= AuthoringOptions::defaultMode($id);
+            if ($id === 'stun-key') {
+                self::validateServiceStrings($id, $settings);
+            }
             self::validateSettings($id, $settings);
             $endpoints[$id] = $settings;
         }
@@ -151,11 +154,22 @@ final class Configuration implements ConfigurationInterface
     }
 
     /** @param array<string, mixed> $settings */
+    private static function validateServiceStrings(string $id, array $settings): void
+    {
+        foreach (['provider', 'location'] as $name) {
+            $value = $settings[$name] ?? '';
+            if (!\is_string($value) || preg_match('/[[:cntrl:]]|PRIVATE KEY-----/i', $value) !== 0) {
+                throw new InvalidConfigurationException('Invalid service setting for ' . strtoupper($id) . '.');
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
     private static function validateOptions(string $id, array $settings): void
     {
-        if ($id === 'cyclic-trigger') {
+        if ($id === 'cyclic-trigger' || $id === 'stun-key') {
             if (!\in_array($settings['mode'], ['dynamic', 'external'], true)) {
-                throw new InvalidConfigurationException('Unsupported publication mode for cyclic-trigger. Use dynamic or external.');
+                throw new InvalidConfigurationException('Unsupported publication mode for ' . $id . '. Use dynamic or external.');
             }
             self::validateHandlerOptions($id, $settings);
             return;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support dynamic and external STUN key services with application authorization.
+
 - Support static, dynamic and external TPCD files with deprecation warnings.
 
 - Support static, dynamic and external Related Website Set files with deprecation warnings.

@@ -90,7 +90,7 @@ final class ResourceCatalogTest extends TestCase
                     }
                     $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
-                    if ($id === 'cyclic-trigger') {
+                    if ($id === 'cyclic-trigger' || $id === 'stun-key') {
                         self::assertCount(1, $assessments);
                         self::assertSame(AssessmentStatus::Accepted, $assessments[0][1]->publication);
                         self::assertCount(1, iterator_to_array($publications->httpRoutes()));
@@ -189,7 +189,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(44, $count);
+        self::assertSame(45, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -236,6 +236,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.hoba', new HobaApplication());
         $container->set('app.lg', new LookingGlassApplication());
         $container->set('app.idp', new IdpApplication());
+        $container->set('app.stun', new Fixtures\StunApplication(new \Symfony\Component\HttpFoundation\RequestStack()));
         $container->set('app.trigger', new TriggerApplication());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());

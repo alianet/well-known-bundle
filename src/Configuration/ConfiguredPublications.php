@@ -50,6 +50,8 @@ use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\ServiceResolver;
+use Alianet\WellKnown\Http\StunKey;
+use Alianet\WellKnown\Http\StunKeyHandler;
 use Alianet\WellKnown\Http\Thread;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnown\Publication\AssessmentStatus;
@@ -91,7 +93,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger', 'stun-key'];
 
     /** @param Config $config */
     public function __construct(
@@ -258,6 +260,7 @@ final readonly class ConfiguredPublications
             'looking-glass' => LookingGlass::class,
             'masque' => Masque::class,
             'mercure' => Mercure::class,
+            'stun-key' => StunKey::class,
         ][$id] ?? null;
         if ($service !== null && class_exists($service)) {
             return $service::paths();
@@ -345,6 +348,7 @@ final readonly class ConfiguredPublications
     private function lookupProviders(string $id, array $settings): array
     {
         return match ($id) {
+            'stun-key' => [$this->stunKey($settings)],
             'pki-validation' => [$this->pkiValidation($settings)],
             default => $this->handlerProviders($id, $settings),
         };
@@ -376,6 +380,17 @@ final readonly class ConfiguredPublications
         foreach ($settings['files'] ?? [] as $name => $target) {
             yield $this->applicationFile($origin, $settings['mode'], $name, $target);
         }
+    }
+
+    /** @param Settings $settings */
+    private function stunKey(array $settings): StunKey
+    {
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof StunKeyHandler) {
+            throw new InvalidArgumentException('Expected a STUN key handler tagged well_known.service.');
+        }
+
+        return new StunKey($handler);
     }
 
     /** @param Settings $settings */

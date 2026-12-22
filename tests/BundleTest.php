@@ -61,12 +61,34 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'pki-validation/ca.txt', 'ni/sha-256-32/f4OxZQ', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'rd', 'thread', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'pki-validation/ca.txt', 'ni/sha-256-32/f4OxZQ', 'stun-key', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'rd', 'thread', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testStunKeyDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/stun.yaml', static function (TestKernel $kernel): void {
+            $path = '/.well-known/stun-key?service=stun&name=turn1%40example.com';
+            $url = 'https://as.example' . $path;
+            $server = ['SSL_CLIENT_VERIFY' => 'SUCCESS', 'SSL_CLIENT_S_DN_CN' => 'turn1@example.com'];
+            $denied = $kernel->handle(Request::create($url, server: ['HTTP_SSL_CLIENT_VERIFY' => 'SUCCESS']));
+            self::assertSame(403, $denied->getStatusCode());
+            self::assertSame('', $denied->getContent());
+            $result = $kernel->handle(Request::create($url, server: $server));
+            self::assertSame(200, $result->getStatusCode());
+            self::assertSame('application/json', $result->headers->get('Content-Type'));
+            self::assertTrue($result->headers->hasCacheControlDirective('no-store'));
+            self::assertStringContainsString('"enc":"A256GCM"', (string) $result->getContent());
+            self::assertSame('', $kernel->handle(Request::create($url, 'HEAD', server: $server))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($url, 'POST', server: $server))->getStatusCode());
+            foreach (['external.example', 'as.example:8443', 'other.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . $path, server: $server))->getStatusCode());
+            }
         });
     }
 

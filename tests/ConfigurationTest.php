@@ -16,6 +16,30 @@ use Symfony\Component\DependencyInjection\Container;
 
 final class ConfigurationTest extends TestCase
 {
+    public function testStunKeyRequiresHandlerOrExternalOwnership(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect', 'location' => 'https://other.example'], ['mode' => 'static'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'dynamic', 'provider' => 'x', 'fields' => ['key' => 'secret']],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['stun-key' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid stun-key options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('stun-key', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['stun-key' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testCyclicTriggerRequiresHandlerOrExternalOwnership(): void
     {
         foreach ([
@@ -496,6 +520,7 @@ final class ConfigurationTest extends TestCase
             'looking-glass' => ['provider'],
             'idp-proxy' => ['provider', 'protocols'],
             'cyclic-trigger' => ['provider'],
+            'stun-key' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],
             'matrix/server' => ['server'],

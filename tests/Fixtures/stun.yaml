@@ -1,0 +1,14 @@
+services:
+    app.stun:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\StunApplication
+        arguments: ['@request_stack']
+        autoconfigure: true
+
+well_known:
+    origin: https://as.example
+    endpoints:
+        stun-key: { enabled: true, mode: dynamic, provider: app.stun }
+    hosts:
+        external.example:
+            endpoints:
+                stun-key: { enabled: true, mode: external }

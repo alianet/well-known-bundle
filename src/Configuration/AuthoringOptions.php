@@ -123,6 +123,7 @@ final class AuthoringOptions
                 'looking-glass' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'idp-proxy' => ['dynamic' => ['provider', 'protocols'], 'redirect' => ['location', 'protocols'], 'external' => []],
                 'cyclic-trigger' => ['dynamic' => ['provider'], 'external' => []],
+                'stun-key' => ['dynamic' => ['provider'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
                 'acme-challenge' => ['provider'],
@@ -137,6 +138,7 @@ final class AuthoringOptions
                 'looking-glass' => ['provider'],
                 'idp-proxy' => ['provider', 'protocols'],
                 'cyclic-trigger' => ['provider'],
+                'stun-key' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
                 Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
@@ -152,6 +154,7 @@ final class AuthoringOptions
                 'looking-glass' => ['required' => ['provider'], 'description' => 'Service ID of a tagged Looking Glass handler.'],
                 'idp-proxy' => ['required' => ['provider'], 'description' => 'Service ID of a tagged IdP proxy handler.'],
                 'cyclic-trigger' => ['required' => ['provider'], 'description' => 'Service ID of a tagged cyclic trigger handler.'],
+                'stun-key' => ['required' => ['provider'], 'description' => 'Service ID of a tagged STUN key handler.'],
                 'appspecific' => [
                     'required' => ['files'],
                     'description' => 'Map reverse DNS file names to tagged application store IDs.',
