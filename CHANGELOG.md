@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support RFC 9511 probe descriptions at `/.well-known/probing.txt` (L2).
+
 - Support static, dynamic and external publication of trust.txt.
 
 - Support static, dynamic and external publication of dnt-policy.txt.
