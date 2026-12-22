@@ -7,6 +7,7 @@ namespace Alianet\WellKnownBundle\Console;
 use Alianet\WellKnown\Capability\RegistryCoverage;
 use Alianet\WellKnown\Capability\ResourceCapability;
 use Alianet\WellKnown\Capability\ResourceCatalog;
+use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Registry\Registry;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -76,6 +77,9 @@ final class CatalogCommand extends Command
                 $resource->specificationVersion,
                 $resource->specificationReference,
             ], OutputInterface::OUTPUT_RAW);
+        }
+        if ($id === 'ashrae' && class_exists(Ashrae::class)) {
+            $output->writeln(Ashrae::NOTICE);
         }
         if ($entry !== null) {
             $output->writeln('Registry: ' . $entry->suffix . ' ' . ($entry->status->value ?? 'vendor')

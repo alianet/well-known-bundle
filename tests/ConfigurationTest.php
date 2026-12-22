@@ -16,6 +16,46 @@ use Symfony\Component\DependencyInjection\Container;
 
 final class ConfigurationTest extends TestCase
 {
+    public function testAshraeIsExternalOnly(): void
+    {
+        $processor = new Processor();
+        $config = new Configuration();
+        /** @var array{endpoints: array{ashrae: array{enabled: bool, mode: string}}} $defaults */
+        $defaults = $processor->processConfiguration($config, [['endpoints' => ['ashrae' => []]]]);
+        self::assertSame('external', $defaults['endpoints']['ashrae']['mode']);
+        self::assertFalse($defaults['endpoints']['ashrae']['enabled']);
+        foreach (['dynamic', 'static', 'redirect'] as $mode) {
+            try {
+                $processor->processConfiguration($config, [[
+                    'endpoints' => ['ashrae' => ['enabled' => true, 'mode' => $mode]],
+                ]]);
+                self::fail('Accepted managed BACnet/WS discovery.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('format is not validated', $exception->getMessage());
+            }
+        }
+        foreach (['strict', 'development', 'testing'] as $profile) {
+            $configured = new ConfiguredPublications([
+                'origin' => 'http://localhost:8000',
+                'validation_profile' => $profile,
+                'endpoints' => ['ashrae' => ['enabled' => true, 'mode' => 'external']],
+                'hosts' => ['other.example' => []],
+            ], new Container());
+            self::assertSame([], iterator_to_array($configured->httpRoutes()));
+            self::assertNull($configured->createServiceResolver());
+            self::assertSame([], $configured->staticPublications()['http://localhost:8000']['documents']->documents);
+            $results = iterator_to_array($configured->assessments());
+            self::assertCount(1, $results);
+            self::assertSame('http://localhost:8000', $results[0][0]);
+            self::assertSame('invalid', $results[0][1]->strictLocalChecks->value);
+            self::assertSame($profile === 'strict' ? 'invalid' : 'accepted', $results[0][1]->publication->value);
+        }
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->processConfiguration($config, [[
+            'endpoints' => ['ashrae' => ['enabled' => true, 'mode' => 'external', 'fields' => ['body' => 'invalid']]],
+        ]]);
+    }
+
     public function testRejectsMixedMatrixOptionsAndUnsupportedModes(): void
     {
         foreach ([

@@ -7,6 +7,7 @@ namespace Alianet\WellKnownBundle\DependencyInjection;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AppSpecific;
+use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
 use InvalidArgumentException;
 use LogicException;
@@ -125,6 +126,9 @@ final class Configuration implements ConfigurationInterface
     /** @param array<string, mixed> $settings */
     private static function validateSettings(string $id, array $settings): void
     {
+        if ($id === 'ashrae' && $settings['mode'] !== 'external' && class_exists(Ashrae::class)) {
+            throw new InvalidConfigurationException('Unsupported publication mode for ashrae. Use external. ' . Ashrae::NOTICE);
+        }
         self::validateOptions($id, $settings);
         if (
             $settings['enabled'] === true && $settings['mode'] !== 'external'

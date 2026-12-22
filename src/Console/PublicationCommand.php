@@ -6,6 +6,7 @@ namespace Alianet\WellKnownBundle\Console;
 
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\InvalidDocument;
+use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
 use Alianet\WellKnown\Registry\Registry;
@@ -148,6 +149,9 @@ final class PublicationCommand extends Command
         $accepted = true;
         $strict = !$this->warnUnknownIds($output);
         foreach ($this->publications->assessments($now) as [$origin, $assessment]) {
+            if ($assessment->id === 'ashrae') {
+                $output->writeln(Ashrae::NOTICE);
+            }
             foreach ($assessment->issues as $issue) {
                 $output->writeln(\sprintf(
                     '%s %s %s %s %s %s [%s]',

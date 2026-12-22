@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support external BACnet/WS discovery without routes or generated files.
+
 - Map exact appspecific names to tagged stores or HTTPS destinations and support external ownership.
 
 - Configure ACME HTTP-01 with a tagged challenge store, delegation or external ownership.

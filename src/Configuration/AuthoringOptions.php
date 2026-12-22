@@ -27,6 +27,10 @@ final class AuthoringOptions
 
     public static function defaultMode(string $id): string
     {
+        if ($id === 'ashrae') {
+            return 'external';
+        }
+
         return ResourceCatalog::get($id)?->publicationModes()[0]->value ?? self::DEFAULT_MODE;
     }
 
@@ -72,7 +76,10 @@ final class AuthoringOptions
             'optionTypes' => ['fields' => 'object', 'files' => 'object'] + array_fill_keys(self::scalarOptions(), 'string'),
             'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
-            'optionsByEndpoint' => ['appspecific' => ['dynamic' => ['files'], 'redirect' => ['files'], 'external' => []]],
+            'optionsByEndpoint' => [
+                'appspecific' => ['dynamic' => ['files'], 'redirect' => ['files'], 'external' => []],
+                'ashrae' => ['external' => []],
+            ],
             'dynamicInlineOptions' => [
                 'acme-challenge' => ['provider'],
                 'appspecific' => ['files'],

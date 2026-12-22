@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alianet\WellKnownBundle\Configuration;
 
 use Alianet\WellKnown\Capability\PublicationMode;
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\Document;
 use Alianet\WellKnown\Document\Severity;
@@ -14,10 +15,12 @@ use Alianet\WellKnown\Http\AcmeChallenge;
 use Alianet\WellKnown\Http\AcmeChallengeStore;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\AppSpecificStore;
+use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
+use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\ServiceResolver;
 use Alianet\WellKnown\Http\WebFingerProvider;
@@ -133,7 +136,15 @@ final readonly class ConfiguredPublications
         }
 
         foreach ($this->configuredServices() as [$origin, $settings, $service]) {
-            yield [$origin, $this->assessService($origin, $settings, $service, $profile)];
+            yield [$origin, $this->assessService($origin, $settings['mode'], $service->definition()->path, $profile)];
+        }
+
+        foreach ($this->endpointSettings() as $endpoint) {
+            if ($endpoint['id'] !== 'ashrae' || !$endpoint['enabled'] || !class_exists(Ashrae::class)) {
+                continue;
+            }
+            $origin = $endpoint['origin'];
+            yield [$origin, $this->assessService($origin, 'external', Ashrae::path(), $profile)];
         }
 
         foreach ($this->httpSettings() as [$origin, $id, $settings]) {
@@ -191,19 +202,17 @@ final readonly class ConfiguredPublications
         }
     }
 
-    /** @param Settings $settings */
     private function assessService(
         string $origin,
-        array $settings,
-        ServiceProvider $service,
+        string $mode,
+        ServicePath $path,
         ValidationProfile $profile,
     ): PublicationAssessment {
-        $path = $service->definition()->path;
-        $issue = $service instanceof AppSpecific ? AppSpecific::originIssue(Origin::fromString($origin), $profile) : null;
+        $issue = ResourceCatalog::get($path->suffix)?->publicationOriginIssue(Origin::fromString($origin), $profile);
         $accepted = $issue?->severity === Severity::Error ? AssessmentStatus::Invalid : AssessmentStatus::Accepted;
         return new PublicationAssessment(
             $path->suffix,
-            PublicationMode::from($settings['mode']),
+            PublicationMode::from($mode),
             $profile,
             AssessmentStatus::NotEvaluated,
             $accepted,
