@@ -1,0 +1,16 @@
+services:
+    app.trigger:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://jobs.example
+    endpoints:
+        cyclic-trigger: { enabled: true, mode: dynamic, provider: app.trigger }
+    hosts:
+        busy.example:
+            endpoints:
+                cyclic-trigger: { enabled: true, mode: dynamic, provider: app.trigger }
+        external.example:
+            endpoints:
+                cyclic-trigger: { enabled: true, mode: external }

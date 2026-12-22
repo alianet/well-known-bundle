@@ -16,6 +16,30 @@ use Symfony\Component\DependencyInjection\Container;
 
 final class ConfigurationTest extends TestCase
 {
+    public function testCyclicTriggerRequiresHandlerOrExternalOwnership(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect', 'location' => 'https://other.example'], ['mode' => 'static'], ['mode' => 'external', 'provider' => 'x'],
+            ['provider' => 'x', 'profiles' => ['a/b']], ['provider' => 'x', 'profiles' => 'invalid'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['cyclic-trigger' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid cyclic-trigger options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('cyclic-trigger', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['cyclic-trigger' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testCmpRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -220,6 +244,7 @@ final class ConfigurationTest extends TestCase
             'appspecific' => ['files'],
             'brski' => ['provider'],
             'cmp' => ['provider', 'profiles'],
+            'cyclic-trigger' => ['provider'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],
             'matrix/server' => ['server'],

@@ -42,12 +42,37 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'coap', 'coap-eap', 'dots', 'dots/hb', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testCyclicTriggerDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/cyclic-trigger.yaml', static function (TestKernel $kernel): void {
+            $path = '/.well-known/cyclic-trigger/go';
+            $url = 'https://jobs.example' . $path;
+            $server = ['CONTENT_TYPE' => 'application/json'];
+            $response = $kernel->handle(Request::create($url, 'POST', server: $server, content: '{}'));
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame('{}', $response->getContent());
+            self::assertSame('application/json', $response->headers->get('Content-Type'));
+            foreach (['GET', 'HEAD'] as $method) {
+                self::assertSame(405, $kernel->handle(Request::create($url, $method))->getStatusCode());
+            }
+            $invalid = $kernel->handle(Request::create($url, 'POST', server: $server, content: '[]'));
+            self::assertSame('{"fault":"Invalid trigger request."}', $invalid->getContent());
+            $failed = $kernel->handle(Request::create('https://busy.example' . $path, 'POST', server: $server, content: '{}'));
+            self::assertSame(200, $failed->getStatusCode());
+            self::assertSame('{"fault":"Trigger unavailable."}', $failed->getContent());
+            foreach (['jobs.example:8443', 'external.example', 'unknown.example'] as $host) {
+                $request = Request::create('https://' . $host . $path, 'POST', server: $server, content: '{}');
+                self::assertSame(404, $kernel->handle($request)->getStatusCode());
+            }
         });
     }
 

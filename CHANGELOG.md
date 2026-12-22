@@ -4,6 +4,8 @@
 
 - Record external DOTS ownership without a Symfony route or file.
 
+- Connect cyclic trigger handlers by origin and support external ownership.
+
 - Record CoAP-EAP ownership in external mode without routes or files.
 
 - Record external CoAP WebSocket ownership without a route or file.

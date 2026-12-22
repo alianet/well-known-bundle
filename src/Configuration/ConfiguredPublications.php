@@ -22,6 +22,8 @@ use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\CmpHandler;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\CyclicTrigger;
+use Alianet\WellKnown\Http\CyclicTriggerHandler;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
@@ -68,6 +70,8 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger'];
+
     /** @param Config $config */
     public function __construct(
         private array $config,
@@ -225,6 +229,7 @@ final readonly class ConfiguredPublications
     private static function externalPaths(string $id): array
     {
         return match (true) {
+            $id === 'cyclic-trigger' && class_exists(CyclicTrigger::class) => [CyclicTrigger::path()],
             $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
             $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
             default => self::externalOnlyPaths($id),
@@ -273,7 +278,7 @@ final readonly class ConfiguredPublications
     private function configuredServices(): iterable
     {
         foreach ($this->scopes() as $origin => $scope) {
-            foreach (['acme-challenge', 'appspecific', 'brski', 'cmp'] as $id) {
+            foreach (self::SERVICE_IDS as $id) {
                 $settings = $scope['endpoints'][$id] ?? null;
                 if ($settings === null || !$settings['enabled'] || $settings['mode'] === 'external') {
                     continue;
@@ -291,6 +296,10 @@ final readonly class ConfiguredPublications
      */
     private function providersFor(string $origin, string $id, array $settings): iterable
     {
+        if ($id === 'cyclic-trigger') {
+            yield $this->cyclicTrigger($settings['provider'] ?? '');
+            return;
+        }
         if ($id === 'cmp') {
             yield from $this->cmp($origin, $settings);
             return;
@@ -306,6 +315,16 @@ final readonly class ConfiguredPublications
         foreach ($settings['files'] ?? [] as $name => $target) {
             yield $this->applicationFile($origin, $settings['mode'], $name, $target);
         }
+    }
+
+    private function cyclicTrigger(string $provider): CyclicTrigger
+    {
+        $handler = $this->taggedService($provider);
+        if (!$handler instanceof CyclicTriggerHandler) {
+            throw new InvalidArgumentException('Expected a cyclic trigger handler tagged well_known.service.');
+        }
+
+        return new CyclicTrigger($handler);
     }
 
     /**
@@ -441,7 +460,7 @@ final readonly class ConfiguredPublications
         foreach ($this->scopes() as $origin => $scope) {
             foreach ($scope['endpoints'] ?? [] as $id => $settings) {
                 if (
-                    \in_array($id, ['acme-challenge', 'appspecific', 'brski', 'cmp'], true)
+                    \in_array($id, self::SERVICE_IDS, true)
                     || !$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)
                 ) {
                     continue;

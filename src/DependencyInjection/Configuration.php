@@ -149,6 +149,13 @@ final class Configuration implements ConfigurationInterface
     /** @param array<string, mixed> $settings */
     private static function validateOptions(string $id, array $settings): void
     {
+        if ($id === 'cyclic-trigger') {
+            if (!\in_array($settings['mode'], ['dynamic', 'external'], true)) {
+                throw new InvalidConfigurationException('Unsupported publication mode for cyclic-trigger. Use dynamic or external.');
+            }
+            self::validateHandlerOptions($id, $settings);
+            return;
+        }
         if ($id === 'brski' || $id === 'cmp') {
             self::validateHandlerOptions(strtoupper($id), $settings);
             return;

@@ -103,6 +103,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | `/.well-known/api-catalog` | JSON Linkset with a catalog Link on GET and HEAD in dynamic and generated Apache/Nginx hosting. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/api-catalog.md) |
 | `/.well-known/ashrae` | BACnet/WS server discovery. | L0 | C0 | External | — | [Guide](docs/standards/ashrae.md) |
 | `/.well-known/coap` | CoAP over WebSockets. | L0 | C0 | External | — | [Guide](docs/standards/coap.md) |
+| `/.well-known/cyclic-trigger/go` | Parameterless activation of an application workload. | L3 | C0 | Dynamic, External | Route options | [Guide](docs/standards/cyclic-trigger.md) |
 
 ### Open source and funding
 

@@ -99,12 +99,14 @@ final class AuthoringOptions
                 'dots' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
+                'cyclic-trigger' => ['dynamic' => ['provider'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
                 'acme-challenge' => ['provider'],
                 'appspecific' => ['files'],
                 'brski' => ['provider'],
                 'cmp' => ['provider', 'profiles'],
+                'cyclic-trigger' => ['provider'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
                 Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
@@ -112,6 +114,7 @@ final class AuthoringOptions
             'enabledDynamicRequirements' => [
                 'brski' => ['required' => ['provider'], 'description' => 'Service ID of a tagged BRSKI handler.'],
                 'cmp' => ['required' => ['provider'], 'description' => 'Service ID of a tagged CMP handler.'],
+                'cyclic-trigger' => ['required' => ['provider'], 'description' => 'Service ID of a tagged cyclic trigger handler.'],
                 'appspecific' => [
                     'required' => ['files'],
                     'description' => 'Map reverse DNS file names to tagged application store IDs.',

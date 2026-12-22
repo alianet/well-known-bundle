@@ -17,6 +17,7 @@ use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\CmpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
+use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -52,11 +53,11 @@ final class ResourceCatalogTest extends TestCase
             $external = self::configure('https://example.com', $id, ['enabled' => true, 'mode' => 'external']);
             self::assertSame([], iterator_to_array($external->httpRoutes()));
             self::assertSame([], $external->staticPublications()['https://example.com']['documents']->documents);
-            if ($id === 'dots') {
+            if ($id === 'cyclic-trigger' || $id === 'dots') {
                 $results = iterator_to_array($external->assessments());
                 self::assertCount(1, $results);
                 self::assertSame(PublicationMode::External, $results[0][1]->mode);
-                $expected = '/.well-known/dots/{operation}';
+                $expected = $id === 'dots' ? '/.well-known/dots/{operation}' : '/.well-known/cyclic-trigger/go';
                 self::assertSame($expected, $results[0][1]->path);
             }
             if ($resource->publicationModes() === []) {
@@ -79,6 +80,13 @@ final class ResourceCatalogTest extends TestCase
                     }
                     $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
+                    if ($id === 'cyclic-trigger') {
+                        self::assertCount(1, $assessments);
+                        self::assertSame(AssessmentStatus::Accepted, $assessments[0][1]->publication);
+                        self::assertCount(1, iterator_to_array($publications->httpRoutes()));
+                        self::assertSame([], $publications->staticPublications()[$origin]['documents']->documents);
+                        continue;
+                    }
                     if ($id === 'brski' || $id === 'cmp') {
                         $countPaths = $mode === PublicationMode::Redirect ? 1 : 12;
                         if ($id === 'cmp') {
@@ -142,7 +150,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(31, $count);
+        self::assertSame(32, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -182,6 +190,7 @@ final class ResourceCatalogTest extends TestCase
 
         $container->set('App\Onboarding', new Onboarding());
         $container->set('app.cmp', new CmpApplication());
+        $container->set('app.trigger', new TriggerApplication());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());
 
