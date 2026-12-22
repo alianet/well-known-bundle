@@ -24,6 +24,30 @@ final class ConsoleTest extends TestCase
         'gpc.json' => ['enabled' => true, 'fields' => ['gpc' => true, 'lastUpdate' => '2025-01-01']],
     ];
 
+    public function testWithdrawnRegistrationInAllModes(): void
+    {
+        foreach (['static', 'dynamic', 'external'] as $mode) {
+            $settings = ['enabled' => true, 'mode' => $mode];
+            if ($mode !== 'external') {
+                $settings['fields'] = ['origins' => ['http://example.com']];
+            }
+            $this->withApplication([
+                'origin' => 'http://example.com',
+                'output_directory' => '%kernel.project_dir%/public',
+                'state_directory' => '%kernel.project_dir%/state',
+                'endpoints' => ['http-opportunistic' => $settings],
+            ], static function (TestKernel $kernel): void {
+                $app = new Application($kernel);
+                foreach (['validate', 'doctor'] as $name) {
+                    $tester = new CommandTester($app->find('well-known:' . $name));
+                    self::assertSame(Command::SUCCESS, $tester->execute([]), $tester->getDisplay());
+                    self::assertSame(1, substr_count($tester->getDisplay(), 'deprecated_registration'));
+                    self::assertSame(Command::FAILURE, $tester->execute(['--strict' => true]));
+                }
+            });
+        }
+    }
+
     public function testCatalogCommandsAndUnknownIdWarnings(): void
     {
         $this->withApplication([

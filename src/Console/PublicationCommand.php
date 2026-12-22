@@ -56,7 +56,7 @@ final class PublicationCommand extends Command
     {
         try {
             if ($this->operation === 'well-known:status') {
-                $this->warnUnknownIds($output);
+                $this->warnRegistrationIssues($output);
                 $this->showStatus($output);
 
                 return self::SUCCESS;
@@ -121,22 +121,27 @@ final class PublicationCommand extends Command
         return $this->checkTargets($plans, $roots, $write, $check, $output);
     }
 
-    private function warnUnknownIds(OutputInterface $output): bool
+    private function warnRegistrationIssues(OutputInterface $output): bool
     {
         $registry = Registry::default();
         $warnings = false;
         foreach ($this->publications->endpointSettings() as $endpoint) {
             $id = $endpoint['id'];
-            if (
-                ($endpoint['enabled'] && $endpoint['mode'] !== 'external')
-                || ResourceCatalog::get($id) !== null || $registry->get($id) !== null
+            $resource = ResourceCatalog::get($id);
+            if ($endpoint['enabled'] && $endpoint['mode'] === 'external' && $resource?->isWithdrawn($registry) === true) {
+                $code = 'deprecated_registration';
+            } elseif (
+                (!$endpoint['enabled'] || $endpoint['mode'] === 'external')
+                && $resource === null && $registry->get($id) === null
             ) {
+                $code = 'unknown_resource_id';
+            } else {
                 continue;
             }
 
             $warnings = true;
             $output->writeln(
-                'warning ' . $endpoint['origin'] . ' ' . $id . ' unknown_resource_id',
+                'warning ' . $endpoint['origin'] . ' ' . $id . ' ' . $code,
                 OutputInterface::OUTPUT_RAW,
             );
         }
@@ -147,7 +152,7 @@ final class PublicationCommand extends Command
     private function assess(InputInterface $input, OutputInterface $output, DateTimeImmutable $now): bool
     {
         $accepted = true;
-        $strict = !$this->warnUnknownIds($output);
+        $strict = !$this->warnRegistrationIssues($output);
         foreach ($this->publications->assessments($now) as [$origin, $assessment]) {
             $notice = AuthoringOptions::externalNotice($assessment->id);
             if ($notice !== null) {
