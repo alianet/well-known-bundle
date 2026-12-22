@@ -189,7 +189,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(42, $count);
+        self::assertSame(43, $count);
     }
 
     /** @return array{string, array<string, mixed>} */

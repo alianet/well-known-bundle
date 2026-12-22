@@ -31,6 +31,11 @@ final class ConsoleTest extends TestCase
             'mediaType' => 'application/json',
             'content' => (string) file_get_contents(__DIR__ . '/Fixtures/attestations.json'),
         ]);
+        $this->checkWithdrawal('related-website-set.json', 'https://example.com', [
+            'mediaType' => 'application/json',
+            'role' => 'primary',
+            'content' => '{"primary":"https://example.com"}',
+        ]);
         $this->checkWithdrawal('mud', 'https://example.com', ['mediaType' => 'application/mud+json', 'content' => '{}']);
     }
 

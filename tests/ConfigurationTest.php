@@ -389,6 +389,7 @@ final class ConfigurationTest extends TestCase
             'matrix/server' => ['mode' => 'dynamic', 'server' => 'example.com', 'fields' => []],
             'change-password' => ['mode' => 'static'],
             'webfinger' => ['mode' => 'redirect'],
+            'related-website-set.json' => ['mode' => 'redirect'],
             'typo' => ['mode' => 'dynamic'],
         ] as $id => $settings) {
             try {
