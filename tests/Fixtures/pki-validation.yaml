@@ -1,0 +1,16 @@
+services:
+    app.pki:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\PkiApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://data.example
+    endpoints:
+        pki-validation: { enabled: true, mode: dynamic, provider: app.pki }
+    hosts:
+        redirect.example:
+            endpoints:
+                pki-validation: { enabled: true, mode: redirect, location: /proofs }
+        external.example:
+            endpoints:
+                pki-validation: { enabled: true, mode: external }

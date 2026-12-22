@@ -15,6 +15,7 @@ use Alianet\WellKnown\Http\HobaHandler;
 use Alianet\WellKnown\Http\IdpProxyHandler;
 use Alianet\WellKnown\Http\LookingGlassHandler;
 use Alianet\WellKnown\Http\NiHandler;
+use Alianet\WellKnown\Http\PkiValidationHandler;
 use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
@@ -40,7 +41,7 @@ final class WellKnownExtension extends Extension
     {
         /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
-        foreach ([CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, GenidHandler::class, NiHandler::class, HobaHandler::class, IdpProxyHandler::class, LookingGlassHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
+        foreach ([CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, GenidHandler::class, PkiValidationHandler::class, NiHandler::class, HobaHandler::class, IdpProxyHandler::class, LookingGlassHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
             if (!interface_exists($contract)) {
                 continue;
             }

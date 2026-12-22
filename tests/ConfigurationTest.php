@@ -161,6 +161,30 @@ final class ConfigurationTest extends TestCase
         $publications->createServiceResolver();
     }
 
+    public function testPkiValidationRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/proofs'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['pki-validation' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid PKI-VALIDATION options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('PKI-VALIDATION', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['pki-validation' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testGenidRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([
@@ -454,6 +478,7 @@ final class ConfigurationTest extends TestCase
             'cmp' => ['provider', 'profiles'],
             'est' => ['provider', 'labels'],
             'genid' => ['provider'],
+            'pki-validation' => ['provider'],
             'ni' => ['provider'],
             'hoba' => ['provider'],
             'looking-glass' => ['provider'],

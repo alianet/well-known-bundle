@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'ni/sha-256-32/f4OxZQ', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'pki-validation/ca.txt', 'ni/sha-256-32/f4OxZQ', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'mercure', 'mercure/subscriptions', 'masque', 'masque/ip/%2A/%2A/', 'masque/udp/example.org/443/', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -182,6 +182,28 @@ final class BundleTest extends TestCase
             $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/ni/' . $path . '?ignored=1'));
             self::assertSame(307, $redirect->getStatusCode());
             self::assertSame('/objects/' . $path, $redirect->headers->get('Location'));
+        });
+    }
+
+    public function testPkiValidationDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/pki-validation.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://data.example/.well-known/pki-validation/';
+            $get = $kernel->handle(Request::create($base . 'ca.txt'));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('challenge123', $get->getContent());
+            self::assertSame('text/plain; charset=UTF-8', $get->headers->get('Content-Type'));
+            self::assertSame('', $kernel->handle(Request::create($base . 'ca.txt', 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . 'ca.txt', 'POST'))->getStatusCode());
+            foreach (['missing', 'wrong', '.hidden', 'a..b', 'a/b', 'a%2fb', '%63a.txt'] as $name) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $name))->getStatusCode(), $name);
+            }
+            foreach (['external.example', 'other.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/pki-validation/ca.txt'))->getStatusCode());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/pki-validation/ca.txt?ignored=1'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame('/proofs/ca.txt', $redirect->headers->get('Location'));
         });
     }
 

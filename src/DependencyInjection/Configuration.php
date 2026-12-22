@@ -160,7 +160,7 @@ final class Configuration implements ConfigurationInterface
             self::validateHandlerOptions($id, $settings);
             return;
         }
-        if (\in_array($id, ['brski', 'cmp', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+        if (\in_array($id, ['brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
             self::validateHandlerOptions(strtoupper($id), $settings);
             return;
         }

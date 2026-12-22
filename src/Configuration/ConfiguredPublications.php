@@ -43,6 +43,8 @@ use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Ni;
 use Alianet\WellKnown\Http\NiHandler;
 use Alianet\WellKnown\Http\Origin;
+use Alianet\WellKnown\Http\PkiValidation;
+use Alianet\WellKnown\Http\PkiValidationHandler;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\Http\ServiceProvider;
@@ -87,7 +89,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -267,6 +269,7 @@ final readonly class ConfiguredPublications
             'dots' => Dots::class,
             'edhoc' => Edhoc::class,
             'genid' => Genid::class,
+            'pki-validation' => PkiValidation::class,
             'ni' => Ni::class,
         ][$id] ?? null;
 
@@ -327,6 +330,18 @@ final readonly class ConfiguredPublications
             'brski' => $this->brski($origin, $settings),
             'acme-challenge' => [$this->acme($origin, $settings)],
             'appspecific' => $this->applicationFiles($origin, $settings),
+            default => $this->lookupProviders($id, $settings),
+        };
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<ServiceProvider>
+     */
+    private function lookupProviders(string $id, array $settings): array
+    {
+        return match ($id) {
+            'pki-validation' => [$this->pkiValidation($settings)],
             default => $this->handlerProviders($id, $settings),
         };
     }
@@ -484,6 +499,20 @@ final readonly class ConfiguredPublications
         }
 
         return LookingGlass::providers($handler);
+    }
+
+    /** @param Settings $settings */
+    private function pkiValidation(array $settings): PkiValidation
+    {
+        if ($settings['mode'] === 'redirect') {
+            return new PkiValidation($settings['location'] ?? '');
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof PkiValidationHandler) {
+            throw new InvalidArgumentException('Expected a pki-validation handler tagged well_known.service.');
+        }
+
+        return new PkiValidation($handler);
     }
 
     /** @param Settings $settings */
