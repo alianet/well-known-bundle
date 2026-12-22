@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\DependencyInjection;
 
+use Alianet\WellKnown\Http\ServiceProvider;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\Console\CatalogCommand;
@@ -18,18 +19,21 @@ use Symfony\Component\DependencyInjection\Reference;
 
 final class WellKnownExtension extends Extension
 {
+    public const string SERVICE_TAG = 'well_known.service';
     public const string PROVIDER_TAG = 'well_known.webfinger_provider';
 
     /** @param array<array-key, mixed> $configs */
     public function load(array $configs, ContainerBuilder $container): void
     {
         $config = $this->processConfiguration(new Configuration(), $configs);
+        $container->registerForAutoconfiguration(ServiceProvider::class)->addTag(self::SERVICE_TAG);
         $container->registerForAutoconfiguration(WebFingerProvider::class)->addTag(self::PROVIDER_TAG);
         $container->register(ConfiguredPublications::class)
             ->setArguments([
                 $config,
                 new ServiceLocatorArgument(new TaggedIteratorArgument(self::PROVIDER_TAG, needsIndexes: true)),
                 new Reference('router', ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+                new ServiceLocatorArgument(new TaggedIteratorArgument(self::SERVICE_TAG, needsIndexes: true)),
             ]);
         foreach (CatalogCommand::DESCRIPTIONS as $name => $description) {
             $container->register($name, CatalogCommand::class)

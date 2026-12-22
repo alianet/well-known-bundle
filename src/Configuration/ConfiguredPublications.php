@@ -13,6 +13,8 @@ use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
+use Alianet\WellKnown\Http\ServiceProvider;
+use Alianet\WellKnown\Http\ServiceResolver;
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnown\Publication\PublicationAssessment;
 use Alianet\WellKnown\Publication\PublicationAssessor;
@@ -35,9 +37,10 @@ use Symfony\Component\Routing\RouterInterface;
  *     identity_server?: string,
  *     server?: string
  * }
- * @phpstan-type Scope array{output_directory?: string, state_directory?: string, endpoints?: array<string, Settings>}
+ * @phpstan-type Scope array{services?: list<string>, output_directory?: string, state_directory?: string, endpoints?: array<string, Settings>}
  * @phpstan-type Config array{
  *     origin?: string,
+ *     services?: list<string>,
  *     validation_profile?: string,
  *     output_directory?: string,
  *     state_directory?: string,
@@ -52,6 +55,7 @@ final readonly class ConfiguredPublications
         private array $config,
         private ContainerInterface $providers,
         private ?RouterInterface $router = null,
+        private ?ContainerInterface $services = null,
     ) {}
 
     public function validationProfile(): ValidationProfile
@@ -126,6 +130,22 @@ final readonly class ConfiguredPublications
         }
     }
 
+    public function createServiceResolver(): ?ServiceResolver
+    {
+        $hosts = [];
+        foreach ($this->scopes() as $origin => $scope) {
+            foreach ($scope['services'] ?? [] as $id) {
+                $provider = $this->services?->has($id) === true ? $this->services->get($id) : null;
+                if (!$provider instanceof ServiceProvider) {
+                    throw new InvalidArgumentException('Expected a tagged well-known service.');
+                }
+                $hosts[$origin][] = $provider;
+            }
+        }
+
+        return $hosts === [] ? null : new ServiceResolver($hosts, $this->validationProfile());
+    }
+
     public function createResolver(): EndpointResolver
     {
         $hosts = [];
@@ -143,6 +163,7 @@ final readonly class ConfiguredPublications
     /** @return iterable<array{origin: string, path: string}> */
     public function httpRoutes(): iterable
     {
+        yield from $this->createServiceResolver()?->routes() ?? [];
         foreach ($this->httpSettings() as [$origin, $id, $settings]) {
             $route = Route::tryFrom($id) ?? throw new InvalidArgumentException('Unknown HTTP endpoint.');
             $path = match ($settings['mode']) {
@@ -243,6 +264,13 @@ final readonly class ConfiguredPublications
         return '/.well-known/' . $route->value;
     }
 
+    private function hasTopLevelPublications(): bool
+    {
+        return array_intersect_key($this->config, ['output_directory' => true, 'state_directory' => true]) !== []
+            || ($this->config['services'] ?? []) !== []
+            || ($this->config['endpoints'] ?? []) !== [];
+    }
+
     /** @return array<string, Scope> */
     private function scopes(): array
     {
@@ -250,10 +278,7 @@ final readonly class ConfiguredPublications
         $origin = $this->config['origin'] ?? null;
         if ($origin !== null) {
             $scopes[$origin] = $this->config;
-        } elseif (
-            array_intersect_key($this->config, ['output_directory' => true, 'state_directory' => true]) !== []
-            || ($this->config['endpoints'] ?? []) !== []
-        ) {
+        } elseif ($this->hasTopLevelPublications()) {
             throw new InvalidArgumentException('Top-level publication configuration requires an origin.');
         }
         foreach ($this->config['hosts'] ?? [] as $host => $scope) {

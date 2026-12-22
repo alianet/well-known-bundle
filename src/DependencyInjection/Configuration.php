@@ -60,6 +60,16 @@ final class Configuration implements ConfigurationInterface
                 ->ifTrue(static fn(mixed $value): bool => !\is_string($value))
                 ->thenInvalid('Expected a string directory.');
         }
+        $scope->validate()->always(static function (array $scope): array {
+            if (($scope['services'] ?? []) === []) {
+                unset($scope['services']);
+            }
+
+            return $scope;
+        });
+        $scope->children()->arrayNode('services')->scalarPrototype()
+            ->validate()->ifTrue(static fn(mixed $id): bool => !\is_string($id) || $id === '')
+            ->thenInvalid('Expected a service provider ID.');
         $endpoints = $scope->children()
             ->arrayNode('endpoints')
             ->normalizeKeys(false)

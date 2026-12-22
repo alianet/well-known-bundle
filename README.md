@@ -428,3 +428,27 @@ and the [changelog](CHANGELOG.md).
 
 Owner-controlled code and documentation are licensed under the [MIT License](LICENSE).
 Third-party material retains its original copyright and license terms.
+
+## Application service routes
+
+With Core's service API, implement `Alianet\WellKnown\Http\ServiceProvider`.
+Enable Symfony autoconfiguration or add the `well_known.service` tag explicitly.
+Select IDs in the scope that owns the service.
+
+```yaml
+well_known:
+    origin: https://one.example
+    services: [App\Discovery\FirstProvider]
+    hosts:
+        two.example:
+            services: [App\Discovery\SecondProvider]
+```
+
+Tagging alone publishes nothing. Keep definitions deterministic and safe to
+load during route cache warmup. Rebuild the cache after changing a definition.
+The loader imports explicit paths with Symfony placeholders. Core validates the
+raw path, scheme, host and port and reads at most one byte beyond the configured
+limit. Configure matching limits at the web server and PHP layer. Keep providers
+stateless and avoid logging request headers or bodies. The WebFinger provider
+tag and endpoint settings are independent. Service bindings are outside the
+document catalog and static generation commands.

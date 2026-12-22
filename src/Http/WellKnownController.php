@@ -7,13 +7,16 @@ namespace Alianet\WellKnownBundle\Http;
 use Alianet\WellKnown\Http\EndpointContext;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
+use Alianet\WellKnown\Http\ServiceResolver;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class WellKnownController
 {
+    private ?ServiceResolver $services = null;
     private ?EndpointResolver $resolver = null;
 
     public function __construct(private readonly ConfiguredPublications $publications) {}
@@ -36,10 +39,41 @@ final class WellKnownController
             $request->getRealMethod(),
             $request->getPathInfo(),
             $request->server->getString('QUERY_STRING'),
+            self::headers($request->headers->all()),
         );
-        $this->resolver ??= $this->publications->createResolver();
-        $result = $this->resolver->resolve($context) ?? throw new NotFoundHttpException();
+        if ($this->resolver === null) {
+            $this->services = $this->publications->createServiceResolver();
+            $this->resolver = $this->publications->createResolver();
+        }
+        $result = $this->resolver->resolve($context)
+            ?? $this->services?->resolve($context, static function (int $limit) use ($request): string {
+                $body = stream_get_contents($request->getContent(true), $limit);
+                if ($body === false) {
+                    throw new RuntimeException('Request body unavailable.');
+                }
+
+                return $body;
+            })
+            ?? throw new NotFoundHttpException();
 
         return EndpointResponseAdapter::toResponse($result);
+    }
+
+    /**
+     * @param array<array-key, list<string|null>> $headers
+     * @return array<string, list<string>>
+     */
+    private static function headers(array $headers): array
+    {
+        $result = [];
+        foreach ($headers as $name => $values) {
+            if (!\is_string($name)) {
+                continue;
+            }
+
+            $result[$name] = array_values(array_filter($values, 'is_string'));
+        }
+
+        return $result;
     }
 }

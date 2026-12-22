@@ -1,0 +1,14 @@
+services:
+    binary.provider:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\BinaryProvider
+        autoconfigure: true
+    manual.provider:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\BinaryProvider
+        tags: ['well_known.service']
+
+well_known:
+    origin: https://first.example
+    services: [binary.provider]
+    hosts:
+        second.example:
+            services: [manual.provider]

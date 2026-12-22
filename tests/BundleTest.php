@@ -50,6 +50,41 @@ final class BundleTest extends TestCase
         });
     }
 
+    public function testServiceDispatchUsesRawPathAndFullOrigin(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/services.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://first.example/.well-known/est/test/';
+            $get = $kernel->handle(Request::create($base . '%61'));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertSame('a', $get->getContent());
+            self::assertSame('application/octet-stream', $get->headers->get('Content-Type'));
+            $post = $kernel->handle(Request::create(
+                $base . 'abc',
+                'POST',
+                server: ['HTTP_X_TEST' => 'header', 'CONTENT_TYPE' => 'application/octet-stream'],
+                content: "\0\xff",
+            ));
+            self::assertSame(202, $post->getStatusCode());
+            self::assertSame("abcheader\0\xff", $post->getContent());
+            self::assertSame(413, $kernel->handle(Request::create($base . 'a', 'POST', content: 'abc'))->getStatusCode());
+            self::assertSame(405, $kernel->handle(Request::create($base . 'a', 'DELETE'))->getStatusCode());
+            self::assertSame('', $kernel->handle(Request::create($base . 'a', 'HEAD'))->getContent());
+            foreach (['error', 'cookie'] as $name) {
+                $error = $kernel->handle(Request::create($base . $name));
+                self::assertSame(500, $error->getStatusCode());
+                self::assertSame('', $error->getContent());
+                self::assertFalse($error->headers->has('Set-Cookie'));
+            }
+            foreach (['%2561', '%2e.', '%00', '%2f', 'foo/bar', '123'] as $name) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $name))->getStatusCode());
+            }
+            foreach (['second.example' => 200, 'third.example' => 404, 'first.example:8443' => 404] as $host => $code) {
+                $url = 'https://' . $host . '/.well-known/est/test/a';
+                self::assertSame($code, $kernel->handle(Request::create($url))->getStatusCode());
+            }
+        });
+    }
+
     public function testApplicationRejectsUnsupportedConfiguration(): void
     {
         $this->expectException(InvalidConfigurationException::class);
