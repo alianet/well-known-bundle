@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support RFC 7072 reputation query templates at `/.well-known/repute-template` (L2).
+
 - Support RFC 9511 probe descriptions at `/.well-known/probing.txt` (L2).
 
 - Support static, dynamic and external publication of trust.txt.
