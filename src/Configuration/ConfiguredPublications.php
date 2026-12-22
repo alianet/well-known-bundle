@@ -25,6 +25,7 @@ use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\CyclicTrigger;
 use Alianet\WellKnown\Http\CyclicTriggerHandler;
 use Alianet\WellKnown\Http\Dots;
+use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -244,6 +245,7 @@ final readonly class ConfiguredPublications
             $id === 'coap' && class_exists(Coap::class) => [Coap::path()],
             $id === 'coap-eap' && class_exists(CoapEap::class) => [CoapEap::path()],
             $id === 'dots' && class_exists(Dots::class) => [Dots::path()],
+            $id === 'edhoc' && class_exists(Edhoc::class) => [Edhoc::path()],
             default => [],
         };
     }

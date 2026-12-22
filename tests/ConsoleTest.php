@@ -35,6 +35,7 @@ final class ConsoleTest extends TestCase
                 'coap' => ['enabled' => true, 'mode' => 'external'],
                 'coap-eap' => ['enabled' => true, 'mode' => 'external'],
                 'dots' => ['enabled' => true, 'mode' => 'external'],
+                'edhoc' => ['enabled' => true, 'mode' => 'external'],
                 'custom' => ['enabled' => true, 'mode' => 'external'],
                 'typo' => ['enabled' => false],
             ],
@@ -71,6 +72,8 @@ final class ConsoleTest extends TestCase
             self::assertStringContainsString('external CoAP authenticator', $describe->getDisplay());
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'dots']));
             self::assertStringContainsString('external CoAP signal channel', $describe->getDisplay());
+            self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'edhoc']));
+            self::assertStringContainsString('external CoAP service', $describe->getDisplay());
             self::assertSame(Command::FAILURE, $describe->execute(['id' => 'typo']));
 
             $generate = new CommandTester($app->find('well-known:generate'));

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support external EDHOC ownership without a route or file.
+
 - Record external DOTS ownership without a Symfony route or file.
 
 - Connect cyclic trigger handlers by origin and support external ownership.

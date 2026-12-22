@@ -100,6 +100,11 @@ final class ConfigurationTest extends TestCase
         $this->assertExternalOnly('dots', 'external CoAP signal channel');
     }
 
+    public function testEdhocIsExternalOnly(): void
+    {
+        $this->assertExternalOnly('edhoc', 'external CoAP service');
+    }
+
     public function testAshraeIsExternalOnly(): void
     {
         $processor = new Processor();
