@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\Tests;
 
+use Alianet\WellKnown\Capability\RegistryCoverage;
+use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\Console\PublicationCommand;
 use Alianet\WellKnownBundle\Tests\Fixtures\TestKernel;
@@ -45,7 +47,18 @@ final class ConsoleTest extends TestCase
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'matrix/server']));
             self::assertStringContainsString('Registry: matrix ', $describe->getDisplay());
             self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'matrix']));
-            self::assertStringContainsString('No managed publication', $describe->getDisplay());
+            if (class_exists(RegistryCoverage::class)) {
+                /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
+                $coverage = RegistryCoverage::forRegistry(Registry::default());
+                self::assertStringContainsString('IANA coverage: ' . $coverage->handled . ' of ' . $coverage->total, $list->getDisplay());
+                self::assertStringContainsString('Missing: ' . implode(', ', $coverage->missing), $list->getDisplay());
+            } else {
+                self::assertStringContainsString('IANA coverage unavailable', $list->getDisplay());
+            }
+
+            self::assertStringContainsString('matrix/client', $describe->getDisplay());
+            self::assertStringContainsString('matrix/server', $describe->getDisplay());
+            self::assertStringNotContainsString('No managed publication', $describe->getDisplay());
             self::assertSame(Command::FAILURE, $describe->execute(['id' => 'typo']));
 
             $generate = new CommandTester($app->find('well-known:generate'));

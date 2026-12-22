@@ -4,9 +4,17 @@ Symfony bundle for Alianet Well-Known. It normalizes application configuration
 into core publication configuration and can serve configured HTTP endpoints
 through a Symfony route import.
 
-Requires PHP `^8.3`, released Core `^0.1.0` (0.1.x only), and Symfony
+Requires PHP `^8.3`, Core `^0.1.0 || ^0.2.0`, and Symfony
 `^6.4.51 || ^7.4.24 || ^8.1.12` on compatible PHP runtimes.
 Symfony FrameworkBundle is a runtime dependency for controller and routing integration.
+
+## IANA coverage
+
+Run `bin/console well-known:list` for current handled and total registrations
+and the missing suffixes. Core 0.1.0 lacks this report and the command marks
+it unavailable. Use `bin/console well-known:describe matrix` to see both paths
+behind one registration. Vendor resources and retained removals stay outside
+the count. The report describes capabilities regardless of enabled endpoints.
 
 ## Supported Well-Known URIs
 
@@ -295,7 +303,7 @@ Run these commands from the Symfony application.
 
 | Command | Behavior |
 | --- | --- |
-| `bin/console well-known:list` | Lists concrete Core IDs, base paths and available modes, including external ownership. |
+| `bin/console well-known:list` | Reports IANA coverage and missing suffixes, then lists concrete Core IDs, base paths and modes including external ownership. |
 | `bin/console well-known:describe matrix/client` | Shows the resource profile, specification and registry information. An exact registry suffix such as `matrix` also works. |
 | `bin/console well-known:status` | Lists configured endpoints by origin, publication mode and enabled flag. |
 | `bin/console well-known:validate` | Assesses enabled Core-managed publications in their configured modes. Add `--strict` to fail on warnings. |

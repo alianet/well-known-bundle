@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\Console;
 
+use Alianet\WellKnown\Capability\RegistryCoverage;
 use Alianet\WellKnown\Capability\ResourceCapability;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Registry\Registry;
@@ -15,7 +16,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class CatalogCommand extends Command
 {
     public const array DESCRIPTIONS = [
-        'well-known:list' => 'List Core resources and publication modes.',
+        'well-known:list' => 'List Core resources, publication modes and IANA coverage.',
         'well-known:describe' => 'Describe a resource ID or registry suffix.',
     ];
 
@@ -33,6 +34,17 @@ final class CatalogCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         if ($this->getName() === 'well-known:list') {
+            if (class_exists(RegistryCoverage::class)) {
+                /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
+                $coverage = RegistryCoverage::forRegistry(Registry::default());
+                $output->writeln([
+                    \sprintf('IANA coverage: %d of %d', $coverage->handled, $coverage->total),
+                    'Missing: ' . implode(', ', $coverage->missing),
+                ], OutputInterface::OUTPUT_RAW);
+            } else {
+                $output->writeln('IANA coverage unavailable with this Core version.');
+            }
+
             foreach (ResourceCatalog::all() as $resource) {
                 $output->writeln(self::summary($resource), OutputInterface::OUTPUT_RAW);
             }
@@ -69,11 +81,27 @@ final class CatalogCommand extends Command
             $output->writeln('Registry: ' . $entry->suffix . ' ' . ($entry->status->value ?? 'vendor')
                 . ' ' . $entry->reference, OutputInterface::OUTPUT_RAW);
         }
-        if ($resource === null) {
-            $output->writeln('No managed publication for this suffix. Use external ownership.');
+        if ($resource !== null) {
+            return self::SUCCESS;
         }
 
+        self::describePaths($id, $output);
+
         return self::SUCCESS;
+    }
+
+    private static function describePaths(string $id, OutputInterface $output): void
+    {
+        $paths = array_filter(
+            ResourceCatalog::all(),
+            static fn(ResourceCapability $path): bool => $path->registrationSuffix === $id,
+        );
+        if ($paths === []) {
+            $output->writeln('No managed publication for this suffix. Use external ownership.');
+        }
+        foreach ($paths as $path) {
+            $output->writeln(self::summary($path), OutputInterface::OUTPUT_RAW);
+        }
     }
 
     private static function summary(ResourceCapability $resource): string

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Allow Core `^0.1.0 || ^0.2.0`, show coverage in `well-known:list` and expand registration paths in `well-known:describe`.
 - Check the guide index, shared guide text and README rows against installed Core during QA.
 - Select endpoint defaults from Core and warn about unknown external or disabled IDs.
 - Accept dynamic Matrix discovery fields alongside support for the existing inline syntax.
