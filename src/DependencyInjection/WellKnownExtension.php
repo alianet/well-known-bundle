@@ -6,6 +6,7 @@ namespace Alianet\WellKnownBundle\DependencyInjection;
 
 use Alianet\WellKnown\Http\WebFingerProvider;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
+use Alianet\WellKnownBundle\Console\CatalogCommand;
 use Alianet\WellKnownBundle\Console\PublicationCommand;
 use Alianet\WellKnownBundle\Http\WellKnownController;
 use Alianet\WellKnownBundle\Routing\WellKnownRouteLoader;
@@ -30,6 +31,11 @@ final class WellKnownExtension extends Extension
                 new ServiceLocatorArgument(new TaggedIteratorArgument(self::PROVIDER_TAG, needsIndexes: true)),
                 new Reference('router', ContainerBuilder::NULL_ON_INVALID_REFERENCE),
             ]);
+        foreach (CatalogCommand::DESCRIPTIONS as $name => $description) {
+            $container->register($name, CatalogCommand::class)
+                ->setArguments([$name])
+                ->addTag('console.command', ['command' => $name, 'description' => $description]);
+        }
         foreach (PublicationCommand::DESCRIPTIONS as $name => $description) {
             $container->register($name, PublicationCommand::class)
                 ->setArguments([$name, new Reference(ConfiguredPublications::class)])

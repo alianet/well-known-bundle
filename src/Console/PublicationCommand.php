@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\Console;
 
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\InvalidDocument;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
+use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnown\StaticPublishing\ChangeKind;
 use Alianet\WellKnown\StaticPublishing\FilesystemGenerator;
 use Alianet\WellKnown\StaticPublishing\PublicationFailed;
@@ -23,6 +25,7 @@ use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 final class PublicationCommand extends Command
 {
     public const array DESCRIPTIONS = [
+        'well-known:clean' => 'Remove obsolete static files owned by the generator.',
         'well-known:generate' => 'Generate configured static well-known documents.',
         'well-known:validate' => 'Validate enabled well-known publications.',
         'well-known:status' => 'List configured well-known endpoints and their modes.',
@@ -38,7 +41,10 @@ final class PublicationCommand extends Command
         if ($operation === 'well-known:validate' || $operation === 'well-known:doctor') {
             $this->addOption('strict', null, InputOption::VALUE_NONE, 'Fail on validation warnings.');
         }
-        if ($operation !== 'well-known:generate') {
+        if ($operation === 'well-known:generate') {
+            $this->addOption('check', null, InputOption::VALUE_NONE, 'Fail on any manifest difference without writing.');
+        }
+        if ($operation !== 'well-known:generate' && $operation !== 'well-known:clean') {
             return;
         }
 
@@ -49,6 +55,7 @@ final class PublicationCommand extends Command
     {
         try {
             if ($this->operation === 'well-known:status') {
+                $this->warnUnknownIds($output);
                 $this->showStatus($output);
 
                 return self::SUCCESS;
@@ -73,9 +80,12 @@ final class PublicationCommand extends Command
     private function checkPublications(InputInterface $input, OutputInterface $output): int
     {
         $generate = $this->operation === 'well-known:generate';
+        $clean = $this->operation === 'well-known:clean';
+        $check = $generate && $input->getOption('check') === true;
+        $write = ($generate || $clean) && !$check && $input->getOption('dry-run') !== true;
         $validate = $this->operation === 'well-known:validate';
         $now = new DateTimeImmutable();
-        if (!$generate) {
+        if (!$generate && !$clean) {
             if (!$this->assess($input, $output, $now)) {
                 return self::FAILURE;
             }
@@ -88,6 +98,7 @@ final class PublicationCommand extends Command
 
         $plans = [];
         $roots = [];
+        $states = $this->publications->stateDirectories();
         foreach ($this->publications->staticPublications() as $origin => $publication) {
             $plan = PublicationPlan::fromConfiguration(
                 $publication['documents'],
@@ -95,7 +106,10 @@ final class PublicationCommand extends Command
                 $now,
                 profile: $this->publications->validationProfile(),
             );
-            if ($plan->files === []) {
+            if (
+                $plan->files === []
+                && ((!$clean && !$check) || ($publication['output_directory'] === null && !isset($states[$origin])))
+            ) {
                 continue;
             }
 
@@ -103,14 +117,36 @@ final class PublicationCommand extends Command
             $roots[$origin] = $publication['output_directory'];
         }
 
-        $this->checkTargets($plans, $roots, $generate && $input->getOption('dry-run') !== true, $output);
+        return $this->checkTargets($plans, $roots, $write, $check, $output);
+    }
 
-        return self::SUCCESS;
+    private function warnUnknownIds(OutputInterface $output): bool
+    {
+        $registry = Registry::default();
+        $warnings = false;
+        foreach ($this->publications->endpointSettings() as $endpoint) {
+            $id = $endpoint['id'];
+            if (
+                ($endpoint['enabled'] && $endpoint['mode'] !== 'external')
+                || ResourceCatalog::get($id) !== null || $registry->get($id) !== null
+            ) {
+                continue;
+            }
+
+            $warnings = true;
+            $output->writeln(
+                'warning ' . $endpoint['origin'] . ' ' . $id . ' unknown_resource_id',
+                OutputInterface::OUTPUT_RAW,
+            );
+        }
+
+        return $warnings;
     }
 
     private function assess(InputInterface $input, OutputInterface $output, DateTimeImmutable $now): bool
     {
-        $accepted = $strict = true;
+        $accepted = true;
+        $strict = !$this->warnUnknownIds($output);
         foreach ($this->publications->assessments($now) as [$origin, $assessment]) {
             foreach ($assessment->issues as $issue) {
                 $output->writeln(\sprintf(
@@ -162,12 +198,12 @@ final class PublicationCommand extends Command
      * @param array<string, PublicationPlan> $plans
      * @param array<string, ?string> $roots
      */
-    private function checkTargets(array $plans, array $roots, bool $write, OutputInterface $output): void
+    private function checkTargets(array $plans, array $roots, bool $write, bool $check, OutputInterface $output): int
     {
         if ($plans === []) {
             $output->writeln('No enabled static publications.');
 
-            return;
+            return self::SUCCESS;
         }
 
         $states = $this->publications->stateDirectories();
@@ -177,17 +213,32 @@ final class PublicationCommand extends Command
             $state = $states[$origin] ?? throw new InvalidArgumentException($origin . ' requires state_directory.');
             $generator = new FilesystemGenerator($root, $state);
             $this->assertIsolatedTarget($origin, $root, $state, $roots, $states);
-            $generators[$origin] = $generator;
+            if (!$this->preflight($generator, $plan, $write, $check, $output)) {
+                continue;
+            }
 
-            self::preflight($generator, $plan, $origin, $write, $output);
+            $generators[$origin] = $generator;
         }
 
         if (!$write) {
-            return;
+            return $check && $generators !== [] ? self::FAILURE : self::SUCCESS;
         }
 
+        $this->applyChanges($generators, $plans, $output);
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param array<string, FilesystemGenerator> $generators
+     * @param array<string, PublicationPlan> $plans
+     */
+    private function applyChanges(array $generators, array $plans, OutputInterface $output): void
+    {
+        $clean = $this->operation === 'well-known:clean';
         foreach ($generators as $origin => $generator) {
-            foreach ($generator->generate($plans[$origin]) as $change) {
+            $changes = $clean ? $generator->clean($plans[$origin]) : $generator->generate($plans[$origin]);
+            foreach ($changes as $change) {
                 $output->writeln(
                     \sprintf('%s %s %s', $origin, $change->kind->value, $change->path),
                     OutputInterface::OUTPUT_RAW,
@@ -196,29 +247,33 @@ final class PublicationCommand extends Command
         }
     }
 
-    private static function preflight(
+    private function preflight(
         FilesystemGenerator $generator,
         PublicationPlan $plan,
-        string $origin,
         bool $write,
+        bool $check,
         OutputInterface $output,
-    ): void {
+    ): bool {
+        $clean = $this->operation === 'well-known:clean';
+        $pending = false;
         foreach ($generator->dryRun($plan) as $change) {
-            if ($change->desiredHash === null) {
+            if (!$check && ($change->desiredHash === null) !== $clean) {
                 continue;
             }
 
+            $pending = true;
             if (!$write || $change->kind === ChangeKind::Conflict) {
                 $output->writeln(
-                    \sprintf('%s %s %s', $origin, $change->kind->value, $change->path),
+                    \sprintf('%s %s %s', $plan->origin, $change->kind->value, $change->path),
                     OutputInterface::OUTPUT_RAW,
                 );
             }
-
             if ($change->kind === ChangeKind::Conflict) {
                 throw new PublicationFailed('Resolve publication conflicts before writing.');
             }
         }
+
+        return $pending;
     }
 
     /**

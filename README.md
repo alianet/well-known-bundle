@@ -175,7 +175,12 @@ Set `WELL_KNOWN_ORIGIN` to a canonical HTTPS origin such as
 `https://www.example.com` and start with `WELL_KNOWN_PASSWORD_DISCOVERY=0`.
 Use Symfony's `bool:` processor for environment-backed flags. Keep `mode`
 and host map keys literal. The entire `well_known` section can be omitted.
-An endpoint defaults to `enabled: false` and `mode: static`.
+All endpoints default to `enabled: false`. When you omit `mode`, the bundle
+uses the first managed mode in the Core catalog. Documents default to
+`static`, WebFinger to `dynamic`, and `change-password`, `caldav` and
+`carddav` to `redirect`. For example, `change-password: { enabled: false }`
+needs no target until enabled. IDs without a managed mode fall back to
+`static` while disabled. Specify `external` for unmanaged resources.
 
 | Option | Applies to | Meaning |
 | --- | --- | --- |
@@ -193,6 +198,10 @@ An endpoint defaults to `enabled: false` and `mode: static`.
 
 Use `mode: external` for resources managed outside the bundle. This mode
 takes only `enabled` and `mode` and contributes no publication or endpoint.
+Custom IDs are allowed. For external or disabled entries, `status`, `validate`
+and `doctor` report `unknown_resource_id` if neither the Core catalog nor the
+offline registry contains the exact ID. These warnings fail `validate --strict`
+and `doctor --strict`. Enabled managed entries require a supported ID and mode.
 
 Register WebFinger services implementing
 `Alianet\WellKnown\Http\WebFingerProvider` with Symfony autoconfiguration
@@ -210,7 +219,7 @@ against the configured host with its configured scheme and port, rooted at `/`.
 
 ## Offline authoring metadata
 
-`Alianet\WellKnownBundle\Configuration\AuthoringOptions::schema()` exposes the Core authoring catalog and the Bundle's endpoint options. Use Core document schemas under `fields` for static and supported dynamic documents. Dynamic Matrix endpoints use inline options and WebFinger requires a tagged provider service ID. Redirect endpoints take a `route` or `location`. External ownership carries no managed publication fields.
+`Alianet\WellKnownBundle\Configuration\AuthoringOptions::schema()` exposes the Core authoring catalog and the Bundle's endpoint options. Use Core document schemas under `fields` for static and supported dynamic documents. Dynamic Matrix endpoints accept either the same `fields` mapping as static publication or the existing inline options. Mixing both forms is an error. WebFinger requires a tagged provider service ID. Use `defaultModesById` for resource-specific defaults and `defaultMode` as the fallback. Redirect endpoints take a `route` or `location`. External ownership carries no managed publication fields.
 
 The overlay's version describes the Bundle metadata contract independently of the embedded Core version. Version 1 consumers should allow additive metadata and pin the package versions for reproducible exports. The Symfony tree processes application configuration, and the Bundle validation command evaluates the configured publication modes with Core. Service resolution and routing depend on the application.
 
@@ -286,11 +295,16 @@ Run these commands from the Symfony application.
 
 | Command | Behavior |
 | --- | --- |
+| `bin/console well-known:list` | Lists concrete Core IDs, base paths and available modes, including external ownership. |
+| `bin/console well-known:describe matrix/client` | Shows the resource profile, specification and registry information. An exact registry suffix such as `matrix` also works. |
 | `bin/console well-known:status` | Lists configured endpoints by origin, publication mode and enabled flag. |
 | `bin/console well-known:validate` | Assesses enabled Core-managed publications in their configured modes. Add `--strict` to fail on warnings. |
 | `bin/console well-known:doctor` | Assesses enabled publications and previews pending static writes. Reports unsafe targets and ownership conflicts. Add `--strict` to fail on warnings. |
 | `bin/console well-known:generate --dry-run` | Previews static writes using the core manifest. |
 | `bin/console well-known:generate` | Applies static writes using the core manifest. |
+| `bin/console well-known:generate --check` | Reads the full manifest diff without writing. Returns 1 for pending writes, stale files or conflicts and 0 when current. |
+| `bin/console well-known:clean --dry-run` | Previews obsolete manifest entries and reports ownership conflicts. |
+| `bin/console well-known:clean` | Removes obsolete, unchanged generator-owned files and forgets missing stale files. |
 
 Core publication assessment reports warnings in both local preview profiles
 and keeps production readiness unverified. Disabled endpoints and external
@@ -308,6 +322,12 @@ records file ownership. Generation preserves unmanaged files and leaves
 retired documents for explicit cleanup. Each origin has its own publication
 lock and manifest. A filesystem failure during generation can leave earlier
 writes in place.
+
+Keep both directories configured for `--check` and `clean` even after
+disabling the last static endpoint. Preview cleanup before transferring a
+path to external ownership. A previously generated file that still matches
+its manifest hash remains eligible for cleanup until the manifest entry
+is retired. The generator refuses to remove manually edited files.
 
 The Symfony commands run from the application's configuration. You can install
 `alianet/well-known-cli` separately to run `vendor/bin/well-known` for standalone

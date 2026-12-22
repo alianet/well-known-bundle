@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownBundle\Tests;
+
+use Alianet\WellKnown\Capability\PublicationMode;
+use Alianet\WellKnown\Capability\ResourceCatalog;
+use Alianet\WellKnown\Document\ValidationProfile;
+use Alianet\WellKnown\Http\EndpointContext;
+use Alianet\WellKnown\Publication\AssessmentStatus;
+use Alianet\WellKnown\StaticPublishing\PublicationPlan;
+use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
+use Alianet\WellKnownBundle\DependencyInjection\Configuration;
+use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
+use DateTimeImmutable;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\Yaml\Yaml;
+
+final class ResourceCatalogTest extends TestCase
+{
+    public function testUnsupportedManagedModesAreRejected(): void
+    {
+        foreach (ResourceCatalog::all() as $resource) {
+            foreach (PublicationMode::cases() as $mode) {
+                if ($mode === PublicationMode::External || \in_array($mode, $resource->publicationModes(), true)) {
+                    continue;
+                }
+
+                try {
+                    self::configure('https://example.com', $resource->id, ['enabled' => true, 'mode' => $mode->value]);
+                    self::fail('Accepted ' . $mode->value . ' for ' . $resource->id);
+                } catch (InvalidConfigurationException $exception) {
+                    self::assertStringContainsString('Unsupported publication mode', $exception->getMessage());
+                }
+            }
+        }
+    }
+
+    public function testGuideExamplesInEveryManagedMode(): void
+    {
+        $count = 0;
+        foreach (ResourceCatalog::all() as $resource) {
+            $id = $resource->id;
+            $external = self::configure('https://example.com', $id, ['enabled' => true, 'mode' => 'external']);
+            self::assertSame([], iterator_to_array($external->httpRoutes()));
+            self::assertSame([], $external->staticPublications()['https://example.com']['documents']->documents);
+            if ($resource->publicationModes() === []) {
+                continue;
+            }
+
+            ++$count;
+            [$origin, $settings] = self::example($id);
+            self::assertFalse($settings['enabled']);
+            $settings['enabled'] = true;
+            foreach (ValidationProfile::cases() as $profile) {
+                $body = null;
+                foreach ($resource->publicationModes() as $mode) {
+                    $settings['mode'] = $mode->value;
+                    $publications = self::configure($origin, $id, $settings, $profile);
+                    $assessments = iterator_to_array($publications->assessments());
+                    self::assertCount(1, $assessments, $id);
+                    self::assertSame(AssessmentStatus::Accepted, $assessments[0][1]->publication, $id);
+                    $documents = $publications->staticPublications()[$origin]['documents'];
+                    $routes = iterator_to_array($publications->httpRoutes());
+                    if ($mode === PublicationMode::Static) {
+                        self::assertSame([], $routes);
+                        $plan = PublicationPlan::fromConfiguration($documents, $origin, profile: $profile);
+                        $body = $plan->files[substr($resource->basePath, 1)]->body;
+                        self::assertNotSame('', $body);
+                        continue;
+                    }
+
+                    self::assertSame([], $documents->documents);
+                    $path = $resource->basePath;
+                    self::assertSame([['origin' => $origin, 'path' => $path]], $routes);
+                    $resolver = $publications->createResolver();
+                    $query = $id === 'webfinger' ? 'resource=acct%3Aalice%40accounts.example.com' : '';
+                    $get = $resolver->resolve(new EndpointContext($origin, 'GET', $path, $query));
+                    self::assertNotNull($get);
+                    if ($mode === PublicationMode::Redirect) {
+                        self::assertSame([$settings['location']], $get->headers['Location']);
+                    } else {
+                        self::assertSame(200, $get->statusCode, $id);
+                    }
+                    if ($body !== null) {
+                        self::assertSame($body, $get->body, $id);
+                    }
+                    $head = $resolver->resolve(new EndpointContext($origin, 'HEAD', $path, $query));
+                    self::assertSame($get->statusCode, $head?->statusCode);
+                    self::assertSame('', $head->body);
+                    self::assertSame(405, $resolver->resolve(new EndpointContext($origin, 'POST', $path))?->statusCode);
+                    self::assertNull($resolver->resolve(new EndpointContext('https://other.example', 'GET', $path)));
+                }
+            }
+        }
+
+        self::assertSame(27, $count);
+    }
+
+    /** @return array{string, array<string, mixed>} */
+    private static function example(string $id): array
+    {
+        $guide = __DIR__ . '/../docs/standards/' . str_replace('/', '-', $id) . '.md';
+        $contents = (string) file_get_contents($guide);
+        if (preg_match('/```yaml\n(.*?)```/s', $contents, $matches) !== 1) {
+            self::fail('Missing YAML example for ' . $id);
+        }
+        /** @var array{well_known: array{origin: string, endpoints: array<string, array<string, mixed>>}} $example */
+        $example = Yaml::parse($matches[1]);
+        $settings = $example['well_known']['endpoints'][$id];
+        if ($id === 'security.txt') {
+            self::assertIsArray($settings['fields']);
+            $settings['fields']['expires'] = (new DateTimeImmutable('+30 days'))->format(\DATE_ATOM);
+        }
+
+        return [$example['well_known']['origin'], $settings];
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function configure(
+        string $origin,
+        string $id,
+        array $settings,
+        ValidationProfile $profile = ValidationProfile::Strict,
+    ): ConfiguredPublications {
+        /** @var array{origin: string, validation_profile: string, endpoints: array<string, array{mode: string, enabled: bool}>} $config */
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'origin' => $origin,
+            'validation_profile' => $profile->value,
+            'endpoints' => [$id => $settings],
+        ]]);
+        $container = new Container();
+        $container->set('app.accounts.webfinger', new ProfileProvider('https://accounts.example.com/alice'));
+
+        return new ConfiguredPublications($config, $container);
+    }
+}

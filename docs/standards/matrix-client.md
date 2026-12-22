@@ -30,7 +30,8 @@ bin/console well-known:generate --dry-run
 
 When the preview is correct, apply the writes with `bin/console well-known:generate`.
 
-For dynamic publication, replace the endpoint entry under `well_known.endpoints` with the following mapping. Import the [bundle routes](../../README.md#http-routing) and rebuild the route cache.
+For dynamic publication, change `mode` to `dynamic` and keep the same `fields`.
+Alternatively, use the inline mapping below. Choose one form per endpoint. Import the [bundle routes](../../README.md#http-routing) and rebuild the route cache.
 
 ```yaml
 matrix/client:

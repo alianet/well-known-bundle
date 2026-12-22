@@ -187,11 +187,14 @@ final readonly class ConfiguredPublications
     /** @param Settings $settings */
     private function httpDocument(Route $route, array $settings): Document
     {
-        return match ($route) {
-            Route::MatrixClient => Standard::MatrixClient->provide(self::matrixClientFields($settings)),
-            Route::MatrixServer => Standard::MatrixServer->provide(['server' => $settings['server'] ?? '']),
-            default => $this->document($route->value, $settings),
-        };
+        if (
+            ($route === Route::MatrixClient || $route === Route::MatrixServer)
+            && ($settings['fields'] ?? []) === []
+        ) {
+            $settings['fields'] = array_intersect_key($settings, array_flip(AuthoringOptions::dynamic($route)));
+        }
+
+        return $this->document($route->value, $settings);
     }
 
     private function assessWebFinger(
@@ -275,7 +278,7 @@ final readonly class ConfiguredPublications
     {
         $endpoints = [];
         foreach ($scope['endpoints'] ?? [] as $id => $settings) {
-            if ($settings['mode'] !== 'static') {
+            if (!$settings['enabled'] || $settings['mode'] !== 'static') {
                 continue;
             }
             $endpoints[$id] = ['enabled' => $settings['enabled'], 'mode' => 'static'] + ($settings['fields'] ?? []);
@@ -321,16 +324,14 @@ final readonly class ConfiguredPublications
     /** @param Settings $settings */
     private function dynamic(string $id, array $settings, string $origin): Endpoint
     {
-        $route = Route::tryFrom($id);
+        $route = Route::tryFrom($id) ?? throw new InvalidArgumentException('Unknown dynamic endpoint.');
         self::assertDynamicOptions($route, $settings);
 
         $profile = $this->validationProfile();
 
         return match ($route) {
             Route::WebFinger => Endpoint::webFinger($this->provider($settings['provider'] ?? ''), $profile),
-            Route::MatrixClient => self::matrixClient($settings, $profile),
-            Route::MatrixServer => Endpoint::matrixServer($settings['server'] ?? '', $profile),
-            default => Endpoint::discovery($this->document($id, $settings), $origin, $profile),
+            default => Endpoint::discovery($this->httpDocument($route, $settings), $origin, $profile),
         };
     }
 
@@ -342,31 +343,12 @@ final readonly class ConfiguredPublications
         if (($configuredOptions['fields'] ?? null) === []) {
             unset($configuredOptions['fields']);
         }
+        if (isset($configuredOptions['fields']) && ($route === Route::MatrixClient || $route === Route::MatrixServer)) {
+            $options = ['fields'];
+        }
         if (array_diff(array_keys($configuredOptions), $options) !== []) {
             throw new InvalidArgumentException('Dynamic options do not match the endpoint.');
         }
-    }
-
-    /** @param Settings $settings */
-    private static function matrixClient(array $settings, ValidationProfile $profile): Endpoint
-    {
-        $fields = self::matrixClientFields($settings);
-
-        return Endpoint::matrixClient($fields['homeserver'], $fields['identity_server'] ?? null, $profile);
-    }
-
-    /**
-     * @param Settings $settings
-     * @return array{homeserver: string, identity_server?: string}
-     */
-    private static function matrixClientFields(array $settings): array
-    {
-        $fields = ['homeserver' => $settings['homeserver'] ?? ''];
-        if (isset($settings['identity_server'])) {
-            $fields['identity_server'] = $settings['identity_server'];
-        }
-
-        return $fields;
     }
 
     /** @param Settings $settings */

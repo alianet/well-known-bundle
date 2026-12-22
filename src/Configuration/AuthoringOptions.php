@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\Configuration;
 
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Configuration\AuthoringSchema;
 use Alianet\WellKnown\Http\Route;
 
@@ -23,6 +24,11 @@ final class AuthoringOptions
         'redirect' => ['route', 'location'],
         'external' => [],
     ];
+
+    public static function defaultMode(string $id): string
+    {
+        return ResourceCatalog::get($id)?->publicationModes()[0]->value ?? self::DEFAULT_MODE;
+    }
 
     /** @return list<string> */
     public static function scalarOptions(): array
@@ -44,6 +50,11 @@ final class AuthoringOptions
     /** @return array<string, mixed> Bundle endpoint authoring overlay for the Core catalog. */
     public static function schema(): array
     {
+        $defaults = [];
+        foreach (ResourceCatalog::all() as $resource) {
+            $defaults[$resource->id] = self::defaultMode($resource->id);
+        }
+
         return [
             'version' => self::VERSION,
             'core' => AuthoringSchema::load()->catalog(),
@@ -55,9 +66,10 @@ final class AuthoringOptions
                 'hosts' => 'Map from HTTPS authorities to scopes with directories and endpoints.',
             ],
             'defaultMode' => self::DEFAULT_MODE,
+            'defaultModesById' => $defaults,
             'defaultEnabled' => self::DEFAULT_ENABLED,
             'optionTypes' => ['fields' => 'object'] + array_fill_keys(self::scalarOptions(), 'string'),
-            'fieldNormalization' => 'Use exact field keys in fields. Matrix dynamic and WebFinger use inline options.',
+            'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
             'dynamicInlineOptions' => [
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
@@ -69,8 +81,8 @@ final class AuthoringOptions
                     'required' => ['provider'],
                     'description' => 'Service ID of a tagged WebFinger provider. Symfony resolves it at runtime.',
                 ],
-                Route::MatrixClient->value => ['required' => ['homeserver']],
-                Route::MatrixServer->value => ['required' => ['server']],
+                Route::MatrixClient->value => ['required' => ['homeserver'], 'alternative' => 'fields'],
+                Route::MatrixServer->value => ['required' => ['server'], 'alternative' => 'fields'],
             ],
             'redirectRequirements' => [
                 'mutuallyExclusive' => self::MODES['redirect'],

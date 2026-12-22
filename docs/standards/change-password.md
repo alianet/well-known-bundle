@@ -6,6 +6,9 @@ Give password managers a predictable URL for starting an account password update
 
 ## Configure publication
 
+The default mode is `redirect`. A disabled entry can be as short as
+`change-password: { enabled: false }`. Set a location or Symfony route before enabling it.
+
 Place this in `config/packages/well_known.yaml`. Keep the sample disabled in shared configuration. Replace its illustrative values before enabling a real deployment.
 
 ```yaml

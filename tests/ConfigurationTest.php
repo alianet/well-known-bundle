@@ -16,6 +16,29 @@ use Symfony\Component\DependencyInjection\Container;
 
 final class ConfigurationTest extends TestCase
 {
+    public function testRejectsMixedMatrixOptionsAndUnsupportedModes(): void
+    {
+        foreach ([
+            'matrix/client' => ['mode' => 'dynamic', 'homeserver' => 'https://example.com', 'fields' => ['identity_server' => 'https://id.example.com']],
+            'matrix/server' => ['mode' => 'dynamic', 'server' => 'example.com', 'fields' => []],
+            'change-password' => ['mode' => 'static'],
+            'webfinger' => ['mode' => 'redirect'],
+            'typo' => ['mode' => 'dynamic'],
+        ] as $id => $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => [$id => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid configuration for ' . $id);
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString(
+                    str_starts_with($id, 'matrix/') ? 'either fields or inline' : 'Unsupported publication mode',
+                    $exception->getMessage(),
+                );
+            }
+        }
+    }
+
     public function testEmptyConfiguration(): void
     {
         $processor = new Processor();

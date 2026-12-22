@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Select endpoint defaults from Core and warn about unknown external or disabled IDs.
+- Accept dynamic Matrix discovery fields alongside support for the existing inline syntax.
+- Add catalog listing and description, read-only generation checks and manifest-based cleanup.
+
 ## 0.1.0 — 2026-12-18
 
 ### Added

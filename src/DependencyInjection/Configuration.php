@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\DependencyInjection;
 
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
 use LogicException;
@@ -11,6 +12,7 @@ use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\NodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 
 final class Configuration implements ConfigurationInterface
 {
@@ -58,21 +60,23 @@ final class Configuration implements ConfigurationInterface
                 ->ifTrue(static fn(mixed $value): bool => !\is_string($value))
                 ->thenInvalid('Expected a string directory.');
         }
-        $endpoint = $scope->children()
+        $endpoints = $scope->children()
             ->arrayNode('endpoints')
             ->normalizeKeys(false)
-            ->useAttributeAsKey('id')
-            ->arrayPrototype();
+            ->useAttributeAsKey('id');
+        $endpoints->validate()->always(self::normalizeEndpoints(...));
+        $endpoint = $endpoints->arrayPrototype();
+        $endpoint->beforeNormalization()
+            ->ifTrue(static fn(mixed $value): bool => \is_array($value) && isset($value['fields'])
+                && self::hasInlineMatrixOptions($value))
+            ->then(static fn() => throw new InvalidConfigurationException('Use either fields or inline Matrix options.'));
         $endpoint->validate()
             ->ifTrue(static fn(array $value): bool => isset($value['route'], $value['location']))
             ->thenInvalid('Configure either route or location for a redirect.');
-        $endpoint->validate()
-            ->ifTrue(self::hasUnexpectedOptions(...))
-            ->thenInvalid('Endpoint options do not match the publication mode.');
 
         $options = $endpoint->children();
         $options->booleanNode('enabled')->defaultValue(AuthoringOptions::DEFAULT_ENABLED);
-        $options->enumNode('mode')->values(array_keys(AuthoringOptions::MODES))->defaultValue(AuthoringOptions::DEFAULT_MODE);
+        $options->enumNode('mode')->values(array_keys(AuthoringOptions::MODES));
         $fields = $options->arrayNode('fields')->normalizeKeys(false)->useAttributeAsKey('name');
         $fields->variablePrototype();
         $fields->validate()
@@ -85,6 +89,47 @@ final class Configuration implements ConfigurationInterface
                 ->validate()->ifTrue(static fn(mixed $value): bool => !\is_string($value))
                 ->thenInvalid('Expected a string.');
         }
+    }
+
+    /**
+     * @param array<array-key, array<string, mixed>> $endpoints
+     * @return array<string, array<string, mixed>>
+     */
+    private static function normalizeEndpoints(array $endpoints): array
+    {
+        foreach ($endpoints as $id => $settings) {
+            if (!\is_string($id) || preg_match('/[\x00-\x1f\x7f]/', $id) === 1) {
+                throw new InvalidConfigurationException('Expected a string endpoint ID without control characters.');
+            }
+            $settings['mode'] ??= AuthoringOptions::defaultMode($id);
+            self::validateSettings($id, $settings);
+            $endpoints[$id] = $settings;
+        }
+
+        return $endpoints;
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function validateSettings(string $id, array $settings): void
+    {
+        if (self::hasUnexpectedOptions($settings)) {
+            throw new InvalidConfigurationException('Endpoint options do not match the publication mode.');
+        }
+        if (
+            $settings['enabled'] === true && $settings['mode'] !== 'external'
+            && !\in_array($settings['mode'], array_column(ResourceCatalog::get($id)?->publicationModes() ?? [], 'value'), true)
+        ) {
+            throw new InvalidConfigurationException('Unsupported publication mode for endpoint ' . $id . '.');
+        }
+        if (($settings['fields'] ?? []) !== [] && self::hasInlineMatrixOptions($settings)) {
+            throw new InvalidConfigurationException('Use either fields or inline Matrix options.');
+        }
+    }
+
+    /** @param array<array-key, mixed> $value */
+    private static function hasInlineMatrixOptions(array $value): bool
+    {
+        return isset($value['homeserver']) || isset($value['identity_server']) || isset($value['server']);
     }
 
     /** @param array<array-key, mixed> $value */

@@ -1,1 +1,12 @@
 well_known: {}
+
+# To configure endpoints, replace the empty mapping above with your own scope.
+# well_known:
+#     origin: '%env(WELL_KNOWN_ORIGIN)%'
+#     endpoints:
+#         change-password: { enabled: false }
+#         matrix/server:
+#             enabled: false
+#             mode: dynamic
+#             fields:
+#                 server: '%env(MATRIX_SERVER)%'

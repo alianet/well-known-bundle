@@ -22,6 +22,94 @@ final class ConsoleTest extends TestCase
         'gpc.json' => ['enabled' => true, 'fields' => ['gpc' => true, 'lastUpdate' => '2025-01-01']],
     ];
 
+    public function testCatalogCommandsAndUnknownIdWarnings(): void
+    {
+        $this->withApplication([
+            'endpoints' => [
+                'change-password' => ['enabled' => false],
+                'webfinger' => ['enabled' => false],
+                'matrix' => ['enabled' => true, 'mode' => 'external'],
+                'custom' => ['enabled' => true, 'mode' => 'external'],
+                'typo' => ['enabled' => false],
+            ],
+            'hosts' => ['second.example' => ['endpoints' => [
+                'caldav' => ['enabled' => false],
+                'unused' => ['mode' => 'dynamic'],
+            ]]],
+        ], static function (TestKernel $kernel): void {
+            $app = new Application($kernel);
+            $list = new CommandTester($app->find('well-known:list'));
+            self::assertSame(Command::SUCCESS, $list->execute([]));
+            self::assertStringContainsString('matrix/client /.well-known/matrix/client static, dynamic, external', $list->getDisplay());
+            $describe = new CommandTester($app->find('well-known:describe'));
+            self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'matrix/server']));
+            self::assertStringContainsString('Registry: matrix ', $describe->getDisplay());
+            self::assertSame(Command::SUCCESS, $describe->execute(['id' => 'matrix']));
+            self::assertStringContainsString('No managed publication', $describe->getDisplay());
+            self::assertSame(Command::FAILURE, $describe->execute(['id' => 'typo']));
+
+            $generate = new CommandTester($app->find('well-known:generate'));
+            self::assertSame(Command::SUCCESS, $generate->execute([]));
+            foreach (['status', 'validate', 'doctor'] as $name) {
+                $tester = new CommandTester($app->find('well-known:' . $name));
+                self::assertSame(Command::SUCCESS, $tester->execute([]));
+                $display = $tester->getDisplay();
+                self::assertSame(3, substr_count($display, 'unknown_resource_id'));
+                self::assertStringContainsString('warning https://example.com custom unknown_resource_id', $display);
+                self::assertStringContainsString('warning https://example.com typo unknown_resource_id', $display);
+                self::assertStringContainsString('warning https://second.example unused unknown_resource_id', $display);
+                if ($name === 'status') {
+                    self::assertStringContainsString('change-password redirect disabled', $display);
+                    self::assertStringContainsString('webfinger dynamic disabled', $display);
+                    self::assertStringContainsString('caldav redirect disabled', $display);
+                } else {
+                    self::assertSame(Command::FAILURE, $tester->execute(['--strict' => true]));
+                }
+            }
+        });
+    }
+
+    public function testCheckAndCleanAfterDisablingLastDocument(): void
+    {
+        $this->withApplication([
+            'output_directory' => '%kernel.project_dir%/public',
+            'state_directory' => '%kernel.project_dir%/state',
+            'endpoints' => self::STATIC_ENDPOINT,
+        ], static function (TestKernel $kernel, string $directory): void {
+            $app = new Application($kernel);
+            $generate = new CommandTester($app->find('well-known:generate'));
+            $path = $directory . '/public/.well-known/gpc.json';
+            $check = ['--check' => true];
+            self::assertSame(Command::FAILURE, $generate->execute($check));
+            self::assertFileDoesNotExist($path);
+            self::assertFileDoesNotExist($directory . '/state/publication.lock');
+            self::assertSame(Command::SUCCESS, $generate->execute([]));
+            self::assertSame(Command::SUCCESS, $generate->execute($check));
+            $body = (string) file_get_contents($path);
+            $empty = new ConfiguredPublications([
+                'origin' => 'https://example.com',
+                'output_directory' => $directory . '/public',
+                'state_directory' => $directory . '/state',
+            ], new ServiceLocator([]));
+            $retired = new CommandTester(new PublicationCommand('well-known:generate', $empty));
+            $clean = new CommandTester(new PublicationCommand('well-known:clean', $empty));
+            self::assertSame(Command::FAILURE, $retired->execute($check));
+            self::assertSame(Command::SUCCESS, $clean->execute(['--dry-run' => true]));
+            self::assertStringContainsString('remove .well-known/gpc.json', $clean->getDisplay());
+            self::assertSame($body, file_get_contents($path));
+            $acme = $directory . '/public/.well-known/acme-challenge/token';
+            (new Filesystem())->dumpFile($acme, 'token');
+            file_put_contents($path, 'manual edit');
+            self::assertSame(Command::FAILURE, $clean->execute([]));
+            self::assertSame('manual edit', file_get_contents($path));
+            file_put_contents($path, $body);
+            self::assertSame(Command::SUCCESS, $clean->execute([]));
+            self::assertFileDoesNotExist($path);
+            self::assertSame('token', file_get_contents($acme));
+            self::assertSame(Command::SUCCESS, $retired->execute($check));
+        });
+    }
+
     public function testStatusHandlesEmptyConfiguration(): void
     {
         $command = new PublicationCommand('well-known:status', new ConfiguredPublications([], new ServiceLocator([])));
@@ -149,7 +237,7 @@ final class ConsoleTest extends TestCase
                 }
                 self::assertStringContainsString('Production readiness: unverified', $display);
                 self::assertStringNotContainsString('carddav', $display);
-                self::assertStringNotContainsString('unknown', $display);
+                self::assertStringContainsString('unknown unknown_resource_id', $display);
                 self::assertSame(Command::FAILURE, $tester->execute(['--strict' => true]));
             }
         }
