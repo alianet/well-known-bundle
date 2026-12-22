@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support static, dynamic and external Privacy Sandbox attestations with deprecation warnings.
+
 - Support static, dynamic and external mud with withdrawal warnings in validate and doctor.
 
 - Support static, dynamic and external http-opportunistic with withdrawal warnings.

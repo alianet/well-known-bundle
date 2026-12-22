@@ -27,6 +27,10 @@ final class ConsoleTest extends TestCase
     public function testWithdrawnRegistrationInAllModes(): void
     {
         $this->checkWithdrawal('http-opportunistic', 'http://example.com', ['origins' => ['http://example.com']]);
+        $this->checkWithdrawal('privacy-sandbox-attestations.json', 'https://example.com', [
+            'mediaType' => 'application/json',
+            'content' => (string) file_get_contents(__DIR__ . '/Fixtures/attestations.json'),
+        ]);
         $this->checkWithdrawal('mud', 'https://example.com', ['mediaType' => 'application/mud+json', 'content' => '{}']);
     }
 
