@@ -13,6 +13,7 @@ use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
+use Alianet\WellKnown\Http\Rd;
 use Alianet\WellKnown\Http\Route;
 
 final class AuthoringOptions
@@ -42,6 +43,7 @@ final class AuthoringOptions
             'mercure' => Mercure::class,
             'dots' => Dots::class,
             'edhoc' => Edhoc::class,
+            'rd' => Rd::class,
         ][$id] ?? null;
 
         return $service !== null && class_exists($service) ? $service::NOTICE : null;
@@ -107,6 +109,7 @@ final class AuthoringOptions
                 'masque' => ['external' => []],
                 'mercure' => ['external' => []],
                 'edhoc' => ['external' => []],
+                'rd' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
                 'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
                 'est' => ['dynamic' => ['provider', 'labels'], 'redirect' => ['location', 'labels'], 'external' => []],

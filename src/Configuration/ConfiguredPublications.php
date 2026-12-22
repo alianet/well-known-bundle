@@ -45,6 +45,7 @@ use Alianet\WellKnown\Http\NiHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Http\PkiValidationHandler;
+use Alianet\WellKnown\Http\Rd;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\Http\ServiceProvider;
@@ -268,6 +269,7 @@ final readonly class ConfiguredPublications
             'cyclic-trigger' => CyclicTrigger::class,
             'dots' => Dots::class,
             'edhoc' => Edhoc::class,
+            'rd' => Rd::class,
             'genid' => Genid::class,
             'pki-validation' => PkiValidation::class,
             'ni' => Ni::class,
