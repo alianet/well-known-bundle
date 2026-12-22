@@ -16,6 +16,30 @@ use Symfony\Component\DependencyInjection\Container;
 
 final class ConfigurationTest extends TestCase
 {
+    public function testCmpRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['provider' => 'x', 'profiles' => ['a/b']], ['provider' => 'x', 'profiles' => 'invalid'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['cmp' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid CMP options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('CMP', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['cmp' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
     public function testBrskiRequiresExplicitHandlerOrDestination(): void
     {
         foreach ([['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x']] as $settings) {
@@ -180,6 +204,7 @@ final class ConfigurationTest extends TestCase
             'acme-challenge' => ['provider'],
             'appspecific' => ['files'],
             'brski' => ['provider'],
+            'cmp' => ['provider', 'profiles'],
             'webfinger' => ['provider'],
             'matrix/client' => ['homeserver', 'identity_server'],
             'matrix/server' => ['server'],

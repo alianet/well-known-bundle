@@ -18,6 +18,8 @@ use Alianet\WellKnown\Http\AppSpecificStore;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\BrskiHandler;
+use Alianet\WellKnown\Http\Cmp;
+use Alianet\WellKnown\Http\CmpHandler;
 use Alianet\WellKnown\Http\Endpoint;
 use Alianet\WellKnown\Http\EndpointResolver;
 use Alianet\WellKnown\Http\Origin;
@@ -40,6 +42,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @phpstan-type Settings array{
  *     enabled: bool,
  *     mode: string,
+ *     profiles?: list<string>,
  *     files?: array<string, string>,
  *     fields?: array<array-key, mixed>,
  *     route?: string,
@@ -220,6 +223,7 @@ final readonly class ConfiguredPublications
     {
         return match (true) {
             $id === 'ashrae' && class_exists(Ashrae::class) => [Ashrae::path()],
+            $id === 'cmp' && class_exists(Cmp::class) => Cmp::paths(),
             $id === 'brski' && class_exists(Brski::class) => Brski::paths(),
             default => [],
         };
@@ -255,7 +259,7 @@ final readonly class ConfiguredPublications
     private function configuredServices(): iterable
     {
         foreach ($this->scopes() as $origin => $scope) {
-            foreach (['acme-challenge', 'appspecific', 'brski'] as $id) {
+            foreach (['acme-challenge', 'appspecific', 'brski', 'cmp'] as $id) {
                 $settings = $scope['endpoints'][$id] ?? null;
                 if ($settings === null || !$settings['enabled'] || $settings['mode'] === 'external') {
                     continue;
@@ -273,6 +277,10 @@ final readonly class ConfiguredPublications
      */
     private function providersFor(string $origin, string $id, array $settings): iterable
     {
+        if ($id === 'cmp') {
+            yield from $this->cmp($origin, $settings);
+            return;
+        }
         if ($id === 'brski') {
             yield from $this->brski($origin, $settings);
             return;
@@ -284,6 +292,23 @@ final readonly class ConfiguredPublications
         foreach ($settings['files'] ?? [] as $name => $target) {
             yield $this->applicationFile($origin, $settings['mode'], $name, $target);
         }
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<Cmp>
+     */
+    private function cmp(string $origin, array $settings): array
+    {
+        if ($settings['mode'] === 'redirect') {
+            return Cmp::redirects($origin, $settings['location'] ?? '', $settings['profiles'] ?? []);
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof CmpHandler) {
+            throw new InvalidArgumentException('Expected a CMP handler tagged well_known.service.');
+        }
+
+        return Cmp::providers($handler, $settings['profiles'] ?? []);
     }
 
     /**
@@ -402,7 +427,7 @@ final readonly class ConfiguredPublications
         foreach ($this->scopes() as $origin => $scope) {
             foreach ($scope['endpoints'] ?? [] as $id => $settings) {
                 if (
-                    \in_array($id, ['acme-challenge', 'appspecific', 'brski'], true)
+                    \in_array($id, ['acme-challenge', 'appspecific', 'brski', 'cmp'], true)
                     || !$settings['enabled'] || \in_array($settings['mode'], ['static', 'external'], true)
                 ) {
                     continue;

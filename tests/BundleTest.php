@@ -42,12 +42,40 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        });
+    }
+
+    public function testCmpDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/cmp.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://registrar.example/.well-known/cmp';
+            $url = $base . '/p/devices/certification';
+            $server = ['CONTENT_TYPE' => 'application/pkixcmp'];
+            $response = $kernel->handle(Request::create($url, 'POST', server: $server, content: "\0\xff"));
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame("\xff\0\xff", $response->getContent());
+            self::assertSame('application/pkixcmp', $response->headers->get('Content-Type'));
+            self::assertSame(405, $kernel->handle(Request::create($base))->getStatusCode());
+            self::assertSame(405, $kernel->handle(Request::create($url, 'HEAD'))->getStatusCode());
+            self::assertSame(415, $kernel->handle(Request::create($url, 'POST', content: '{}'))->getStatusCode());
+            $large = Request::create($url, 'POST', server: $server, content: str_repeat('a', 1048577));
+            self::assertSame(413, $kernel->handle($large)->getStatusCode());
+            foreach (['/p/other', '/p/devices/ir', '/other', '/p/%64evices'] as $suffix) {
+                self::assertSame(404, $kernel->handle(Request::create($base . $suffix))->getStatusCode());
+            }
+            foreach (['registrar.example:8443', 'external.example', 'unknown.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/cmp'))->getStatusCode());
+            }
+            $target = str_replace('registrar.example', 'redirect.example', $url);
+            $redirect = $kernel->handle(Request::create($target . '?ignored', 'POST', server: $server, content: 'x'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame($url, $redirect->headers->get('Location'));
         });
     }
 

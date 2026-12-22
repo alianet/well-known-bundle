@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Connect CMP handlers and temporary redirects to per-origin configuration.
+
 - Configure BRSKI handlers, voucher delegation and external ownership.
 
 - Support external BACnet/WS discovery without routes or generated files.

@@ -14,6 +14,7 @@ use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\DependencyInjection\Configuration;
 use Alianet\WellKnownBundle\Tests\Fixtures\ApplicationStore;
 use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
+use Alianet\WellKnownBundle\Tests\Fixtures\CmpApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use DateTimeImmutable;
@@ -63,7 +64,7 @@ final class ResourceCatalogTest extends TestCase
                 $body = null;
                 foreach ($resource->publicationModes() as $mode) {
                     $settings['mode'] = $mode->value;
-                    $options = \in_array($id, ['acme-challenge', 'brski'], true) && $mode === PublicationMode::Redirect
+                    $options = \in_array($id, ['acme-challenge', 'brski', 'cmp'], true) && $mode === PublicationMode::Redirect
                         ? ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://validation.example']
                         : $settings;
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
@@ -71,8 +72,11 @@ final class ResourceCatalogTest extends TestCase
                     }
                     $publications = self::configure($origin, $id, $options, $profile);
                     $assessments = iterator_to_array($publications->assessments());
-                    if ($id === 'brski') {
+                    if ($id === 'brski' || $id === 'cmp') {
                         $countPaths = $mode === PublicationMode::Redirect ? 1 : 12;
+                        if ($id === 'cmp') {
+                            $countPaths = $mode === PublicationMode::Redirect ? 11 : 22;
+                        }
                         self::assertCount($countPaths, $assessments);
                         self::assertCount($countPaths, iterator_to_array($publications->httpRoutes()));
                         foreach ($assessments as [, $assessment]) {
@@ -131,7 +135,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(30, $count);
+        self::assertSame(31, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -170,6 +174,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.accounts.webfinger', new ProfileProvider('https://accounts.example.com/alice'));
 
         $container->set('App\Onboarding', new Onboarding());
+        $container->set('app.cmp', new CmpApplication());
         $container->set('app.files', new ApplicationStore());
         $container->set('app.acme', new ChallengeStore());
 

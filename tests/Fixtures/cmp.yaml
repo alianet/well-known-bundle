@@ -1,0 +1,16 @@
+services:
+    app.cmp:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\CmpApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://registrar.example
+    endpoints:
+        cmp: { enabled: true, mode: dynamic, provider: app.cmp, profiles: [devices] }
+    hosts:
+        redirect.example:
+            endpoints:
+                cmp: { enabled: true, mode: redirect, location: https://registrar.example, profiles: [devices] }
+        external.example:
+            endpoints:
+                cmp: { enabled: true, mode: external }

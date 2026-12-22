@@ -8,6 +8,7 @@ use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Ashrae;
+use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnownBundle\Configuration\AuthoringOptions;
 use InvalidArgumentException;
 use LogicException;
@@ -91,6 +92,7 @@ final class Configuration implements ConfigurationInterface
         $options->booleanNode('enabled')->defaultValue(AuthoringOptions::DEFAULT_ENABLED);
         $options->enumNode('mode')->values(array_keys(AuthoringOptions::MODES));
         $options->variableNode('files');
+        $options->variableNode('profiles');
         $fields = $options->arrayNode('fields')->normalizeKeys(false)->useAttributeAsKey('name');
         $fields->variablePrototype();
         $fields->validate()
@@ -147,8 +149,8 @@ final class Configuration implements ConfigurationInterface
     /** @param array<string, mixed> $settings */
     private static function validateOptions(string $id, array $settings): void
     {
-        if ($id === 'brski') {
-            self::validateBrski($settings);
+        if ($id === 'brski' || $id === 'cmp') {
+            self::validateHandlerOptions(strtoupper($id), $settings);
             return;
         }
         if ($id === 'appspecific' && \in_array($settings['mode'], ['dynamic', 'redirect'], true)) {
@@ -161,24 +163,40 @@ final class Configuration implements ConfigurationInterface
     }
 
     /** @param array<string, mixed> $settings */
-    private static function validateBrski(array $settings): void
+    private static function validateHandlerOptions(string $name, array $settings): void
     {
         $mode = $settings['mode'];
         $keys = ['dynamic' => 'provider', 'redirect' => 'location', 'external' => null];
         if (!\is_string($mode) || !\array_key_exists($mode, $keys)) {
-            throw new InvalidConfigurationException('Unsupported publication mode for BRSKI. Use dynamic, redirect or external.');
+            throw new InvalidConfigurationException('Unsupported publication mode for ' . $name . '. Use dynamic, redirect or external.');
         }
         $key = $keys[$mode];
-        if (self::invalidBrskiOptions($settings)) {
-            throw new InvalidConfigurationException('Unexpected BRSKI option for the selected mode.');
+        if ($name === 'CMP' && $mode !== 'external' && \array_key_exists('profiles', $settings)) {
+            self::validateProfiles($settings['profiles']);
+            unset($settings['profiles']);
+        }
+        if (self::invalidHandlerOptions($settings)) {
+            throw new InvalidConfigurationException('Unexpected ' . $name . ' option for the selected mode.');
         }
         if ($settings['enabled'] === true && $key !== null && ($settings[$key] ?? '') === '') {
-            throw new InvalidConfigurationException('BRSKI requires a non-empty ' . $key . '.');
+            throw new InvalidConfigurationException($name . ' requires a non-empty ' . $key . '.');
+        }
+    }
+
+    private static function validateProfiles(mixed $profiles): void
+    {
+        if (!class_exists(Cmp::class)) {
+            throw new InvalidConfigurationException('CMP profiles require compatible Core.');
+        }
+        try {
+            Cmp::paths($profiles);
+        } catch (InvalidArgumentException $exception) {
+            throw new InvalidConfigurationException('Invalid CMP profiles.', previous: $exception);
         }
     }
 
     /** @param array<string, mixed> $settings */
-    private static function invalidBrskiOptions(array $settings): bool
+    private static function invalidHandlerOptions(array $settings): bool
     {
         return self::hasUnexpectedOptions($settings) || isset($settings['route'])
             || self::hasInlineMatrixOptions($settings) || ($settings['fields'] ?? []) !== [];

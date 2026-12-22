@@ -73,24 +73,27 @@ final class AuthoringOptions
             'defaultMode' => self::DEFAULT_MODE,
             'defaultModesById' => $defaults,
             'defaultEnabled' => self::DEFAULT_ENABLED,
-            'optionTypes' => ['fields' => 'object', 'files' => 'object'] + array_fill_keys(self::scalarOptions(), 'string'),
+            'optionTypes' => ['fields' => 'object', 'files' => 'object', 'profiles' => 'list<string>'] + array_fill_keys(self::scalarOptions(), 'string'),
             'fieldNormalization' => 'Use exact field keys in fields. Dynamic Matrix accepts fields or inline options exclusively. WebFinger uses provider.',
             'optionsByMode' => self::MODES,
             'optionsByEndpoint' => [
                 'appspecific' => ['dynamic' => ['files'], 'redirect' => ['files'], 'external' => []],
                 'ashrae' => ['external' => []],
                 'brski' => ['dynamic' => ['provider'], 'redirect' => ['location'], 'external' => []],
+                'cmp' => ['dynamic' => ['provider', 'profiles'], 'redirect' => ['location', 'profiles'], 'external' => []],
             ],
             'dynamicInlineOptions' => [
                 'acme-challenge' => ['provider'],
                 'appspecific' => ['files'],
                 'brski' => ['provider'],
+                'cmp' => ['provider', 'profiles'],
                 Route::WebFinger->value => self::dynamic(Route::WebFinger),
                 Route::MatrixClient->value => self::dynamic(Route::MatrixClient),
                 Route::MatrixServer->value => self::dynamic(Route::MatrixServer),
             ],
             'enabledDynamicRequirements' => [
                 'brski' => ['required' => ['provider'], 'description' => 'Service ID of a tagged BRSKI handler.'],
+                'cmp' => ['required' => ['provider'], 'description' => 'Service ID of a tagged CMP handler.'],
                 'appspecific' => [
                     'required' => ['files'],
                     'description' => 'Map reverse DNS file names to tagged application store IDs.',
@@ -108,6 +111,7 @@ final class AuthoringOptions
             ],
             'redirectRequirements' => [
                 'brski' => ['required' => ['location'], 'format' => 'https-origin', 'operation' => 'requestvoucher'],
+                'cmp' => ['required' => ['location'], 'format' => 'https-origin'],
                 'appspecific' => ['required' => ['files'], 'format' => 'name-to-https-origin'],
                 'acme-challenge' => ['required' => ['location'], 'format' => 'origin'],
                 'mutuallyExclusive' => self::MODES['redirect'],
