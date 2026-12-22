@@ -36,6 +36,8 @@ use Alianet\WellKnown\Http\Hoba;
 use Alianet\WellKnown\Http\HobaHandler;
 use Alianet\WellKnown\Http\IdpProxy;
 use Alianet\WellKnown\Http\IdpProxyHandler;
+use Alianet\WellKnown\Http\LookingGlass;
+use Alianet\WellKnown\Http\LookingGlassHandler;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\Route;
 use Alianet\WellKnown\Http\ServicePath;
@@ -81,7 +83,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 final readonly class ConfiguredPublications
 {
-    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'hoba', 'idp-proxy', 'cyclic-trigger'];
+    private const array SERVICE_IDS = ['acme-challenge', 'appspecific', 'brski', 'cmp', 'est', 'genid', 'hoba', 'idp-proxy', 'looking-glass', 'cyclic-trigger'];
 
     /** @param Config $config */
     public function __construct(
@@ -245,6 +247,7 @@ final readonly class ConfiguredPublications
             'est' => Est::class,
             'hoba' => Hoba::class,
             'idp-proxy' => IdpProxy::class,
+            'looking-glass' => LookingGlass::class,
         ][$id] ?? null;
         if ($service !== null && class_exists($service)) {
             return $service::paths();
@@ -332,6 +335,7 @@ final readonly class ConfiguredPublications
             'genid' => [$this->genid($settings)],
             'hoba' => $this->hoba($settings),
             'idp-proxy' => $this->idpProxy($settings),
+            'looking-glass' => $this->lookingGlass($settings),
             default => throw new InvalidArgumentException('Unsupported service handler.'),
         };
     }
@@ -455,6 +459,23 @@ final readonly class ConfiguredPublications
         }
 
         return Hoba::providers($handler);
+    }
+
+    /**
+     * @param Settings $settings
+     * @return list<LookingGlass>
+     */
+    private function lookingGlass(array $settings): array
+    {
+        if ($settings['mode'] === 'redirect') {
+            return LookingGlass::providers($settings['location'] ?? '');
+        }
+        $handler = $this->taggedService($settings['provider'] ?? '');
+        if (!$handler instanceof LookingGlassHandler) {
+            throw new InvalidArgumentException('Expected a Looking Glass handler tagged well_known.service.');
+        }
+
+        return LookingGlass::providers($handler);
     }
 
     /** @param Settings $settings */

@@ -56,6 +56,22 @@ final class ConfigurationTest extends TestCase
         }
     }
 
+    public function testLookingGlassTransportProfiles(): void
+    {
+        foreach (['development', 'testing', 'strict'] as $profile) {
+            $publications = new ConfiguredPublications([
+                'origin' => 'http://auth:8080',
+                'validation_profile' => $profile,
+                'endpoints' => ['looking-glass' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/auth']],
+            ], new Container());
+            if ($profile === 'strict') {
+                $this->expectException(InvalidArgumentException::class);
+                $this->expectExceptionMessage('HTTPS');
+            }
+            self::assertCount(11, iterator_to_array($publications->httpRoutes()));
+        }
+    }
+
     public function testEstTransportProfiles(): void
     {
         foreach (['development', 'testing', 'strict'] as $profile) {
@@ -115,6 +131,30 @@ final class ConfigurationTest extends TestCase
         $publications = new ConfiguredPublications([
             'origin' => 'https://registrar.example',
             'endpoints' => ['hoba' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
+        ], new Container());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('well_known.service');
+        $publications->createServiceResolver();
+    }
+
+    public function testLookingGlassRequiresExplicitHandlerOrDestination(): void
+    {
+        foreach ([
+            ['mode' => 'dynamic'], ['mode' => 'redirect'], ['mode' => 'external', 'provider' => 'x'],
+            ['mode' => 'static'], ['mode' => 'dynamic', 'location' => '/auth'],
+        ] as $settings) {
+            try {
+                (new Processor())->processConfiguration(new Configuration(), [[
+                    'endpoints' => ['looking-glass' => ['enabled' => true] + $settings],
+                ]]);
+                self::fail('Accepted invalid LOOKING-GLASS options.');
+            } catch (InvalidConfigurationException $exception) {
+                self::assertStringContainsString('LOOKING-GLASS', $exception->getMessage());
+            }
+        }
+        $publications = new ConfiguredPublications([
+            'origin' => 'https://registrar.example',
+            'endpoints' => ['looking-glass' => ['enabled' => true, 'mode' => 'dynamic', 'provider' => 'unknown']],
         ], new Container());
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('well_known.service');
@@ -381,6 +421,7 @@ final class ConfigurationTest extends TestCase
             'est' => ['provider', 'labels'],
             'genid' => ['provider'],
             'hoba' => ['provider'],
+            'looking-glass' => ['provider'],
             'idp-proxy' => ['provider', 'protocols'],
             'cyclic-trigger' => ['provider'],
             'webfinger' => ['provider'],

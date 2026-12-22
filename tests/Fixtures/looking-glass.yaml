@@ -1,0 +1,16 @@
+services:
+    app.lg:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\LookingGlassApplication
+        autoconfigure: true
+
+well_known:
+    origin: https://lg.example
+    endpoints:
+        looking-glass: { enabled: true, mode: dynamic, provider: app.lg }
+    hosts:
+        redirect.example:
+            endpoints:
+                looking-glass: { enabled: true, mode: redirect, location: /diagnostics }
+        external.example:
+            endpoints:
+                looking-glass: { enabled: true, mode: external }

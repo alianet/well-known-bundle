@@ -42,7 +42,7 @@ final class BundleTest extends TestCase
             self::assertInstanceOf(RouterInterface::class, $router);
             self::assertCount(0, $router->getRouteCollection());
 
-            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'idp-proxy/default', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
+            foreach (['security.txt', 'acme-challenge/token', 'appspecific/com.example', 'ashrae', 'brski/requestvoucher', 'cmp', 'est/cacerts', 'genid/node', 'hoba/getchal', 'idp-proxy/default', 'looking-glass/v1/cmd', 'coap', 'coap-eap', 'cyclic-trigger/go', 'dots', 'dots/hb', 'edhoc', 'unknown'] as $path) {
                 $response = $kernel->handle(Request::create('/.well-known/' . $path));
                 self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
             }
@@ -73,6 +73,32 @@ final class BundleTest extends TestCase
                 $request = Request::create('https://' . $host . $path, 'POST', server: $server, content: '{}');
                 self::assertSame(404, $kernel->handle($request)->getStatusCode());
             }
+        });
+    }
+
+    public function testLookingGlassDispatch(): void
+    {
+        $this->withApplication(__DIR__ . '/Fixtures/looking-glass.yaml', static function (TestKernel $kernel): void {
+            $base = 'https://lg.example/.well-known/looking-glass/v1/';
+            $get = $kernel->handle(Request::create($base . 'SHOW/route/2001:DB8::/48?protocol=2,1'));
+            self::assertSame(200, $get->getStatusCode());
+            self::assertStringContainsString('show\/route 2001:db8:: 48 2,1', (string) $get->getContent());
+            self::assertSame('application/json', $get->headers->get('Content-Type'));
+            self::assertTrue($get->headers->hasCacheControlDirective('no-store'));
+            self::assertSame('', $kernel->handle(Request::create($base . 'ping/localhost', 'HEAD'))->getContent());
+            self::assertSame(405, $kernel->handle(Request::create($base . 'cmd', 'POST'))->getStatusCode());
+            self::assertSame(400, $kernel->handle(Request::create($base . 'cmd?router=x%3Bid'))->getStatusCode());
+            foreach (['cmd/', 'unknown', 'ping/x%3Bid', 'ping/x%2Fy'] as $bad) {
+                $missing = $kernel->handle(Request::create($base . $bad . '?unsafe=1'));
+                self::assertSame(404, $missing->getStatusCode());
+                self::assertFalse($missing->headers->has('Location'));
+            }
+            foreach (['other.example', 'lg.example:8443', 'external.example'] as $host) {
+                self::assertSame(404, $kernel->handle(Request::create('https://' . $host . '/.well-known/looking-glass/v1/cmd'))->getStatusCode());
+            }
+            $redirect = $kernel->handle(Request::create('https://redirect.example/.well-known/looking-glass/v1/routers/1?random=x'));
+            self::assertSame(307, $redirect->getStatusCode());
+            self::assertSame('/diagnostics/v1/routers/1', $redirect->headers->get('Location'));
         });
     }
 

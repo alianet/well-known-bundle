@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route Looking Glass v1 to tagged applications, local redirects or external owners.
+
 - Support tagged WebRTC IdP script handlers, HTTPS redirects and external ownership.
 
 - Add HOBA handlers, local POST redirects and external ownership.

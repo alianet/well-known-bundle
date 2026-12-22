@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownBundle\Routing;
 
+use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\Http\WellKnownController;
@@ -39,10 +40,17 @@ final class WellKnownRouteLoader extends Loader
             if (str_starts_with($path, '/.well-known/idp-proxy/')) {
                 $defaults['_well_known_idp_path'] = $path;
             }
+            $requirements = $ipv6 ? ['_well_known_ipv6' => '\[[0-9a-fA-F:.]+\]'] : [];
+            if (str_starts_with($path, '/.well-known/looking-glass/')) {
+                // Let Core reject trailing slashes before Symfony can redirect with the raw query.
+                $commands ??= array_column(LookingGlass::paths(), null, 'template');
+                $requirements['_well_known_command'] = LookingGlass::commandPattern($commands[$path]) . '/?';
+                $path = LookingGlass::BASE . '{_well_known_command}';
+            }
             $route = new Route(
                 path: $path,
                 defaults: $defaults,
-                requirements: $ipv6 ? ['_well_known_ipv6' => '\[[0-9a-fA-F:.]+\]'] : [],
+                requirements: $requirements,
                 host: $host,
             );
             $routes->add($name, $route, \PHP_INT_MIN);

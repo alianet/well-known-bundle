@@ -19,6 +19,7 @@ use Alianet\WellKnownBundle\Tests\Fixtures\EstApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\GenidApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\HobaApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\IdpApplication;
+use Alianet\WellKnownBundle\Tests\Fixtures\LookingGlassApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
@@ -82,7 +83,7 @@ final class ResourceCatalogTest extends TestCase
                     if ($id === 'appspecific' && $mode === PublicationMode::Redirect) {
                         $options['files'] = ['com.example.info.json' => 'https://validation.example'];
                     }
-                    if ($id === 'hoba' && $mode === PublicationMode::Redirect) {
+                    if (\in_array($id, ['hoba', 'looking-glass'], true) && $mode === PublicationMode::Redirect) {
                         $options = ['enabled' => true, 'mode' => 'redirect', 'location' => '/auth'];
                     }
                     $publications = self::configure($origin, $id, $options, $profile);
@@ -94,7 +95,7 @@ final class ResourceCatalogTest extends TestCase
                         self::assertSame([], $publications->staticPublications()[$origin]['documents']->documents);
                         continue;
                     }
-                    if (\in_array($id, ['brski', 'cmp', 'est', 'hoba'], true)) {
+                    if (\in_array($id, ['brski', 'cmp', 'est', 'hoba', 'looking-glass'], true)) {
                         $countPaths = $mode === PublicationMode::Redirect ? 1 : 12;
                         if ($id === 'cmp') {
                             $countPaths = $mode === PublicationMode::Redirect ? 11 : 22;
@@ -104,6 +105,9 @@ final class ResourceCatalogTest extends TestCase
                         }
                         if ($id === 'hoba') {
                             $countPaths = 3;
+                        }
+                        if ($id === 'looking-glass') {
+                            $countPaths = 11;
                         }
                         self::assertCount($countPaths, $assessments);
                         self::assertCount($countPaths, iterator_to_array($publications->httpRoutes()));
@@ -179,7 +183,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(36, $count);
+        self::assertSame(37, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
@@ -222,6 +226,7 @@ final class ResourceCatalogTest extends TestCase
         $container->set('app.est', new EstApplication());
         $container->set('app.genid', new GenidApplication());
         $container->set('app.hoba', new HobaApplication());
+        $container->set('app.lg', new LookingGlassApplication());
         $container->set('app.idp', new IdpApplication());
         $container->set('app.trigger', new TriggerApplication());
         $container->set('app.files', new ApplicationStore());
