@@ -7,12 +7,18 @@ namespace Alianet\WellKnownBundle\Tests;
 use Alianet\WellKnown\Document\InvalidDocument;
 use Alianet\WellKnown\Http\EndpointContext;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
+use Alianet\WellKnown\Wire\ResponseHeaderPolicy;
+use Alianet\WellKnown\Wire\WireParser;
 use Alianet\WellKnownBundle\Configuration\ConfiguredPublications;
 use Alianet\WellKnownBundle\Tests\Fixtures\ChallengeStore;
+use Alianet\WellKnownBundle\Tests\Fixtures\ClientConsumer;
 use Alianet\WellKnownBundle\Tests\Fixtures\TestKernel;
 use Alianet\WellKnownBundle\WellKnownBundle;
+use Alianet\WellKnownClient\Reader\WellKnownReader;
+use Alianet\WellKnownClient\Result\ResultCode;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Filesystem\Filesystem;
@@ -68,6 +74,51 @@ final class BundleTest extends TestCase
 
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
         });
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function clientConfigurations(): iterable
+    {
+        yield 'Client only' => ['client.yaml', false];
+        yield 'Client and publishing' => ['client_and_publication.yaml', true];
+    }
+
+    #[DataProvider('clientConfigurations')]
+    #[RunInSeparateProcess]
+    public function testOptionalClientServices(string $fixture, bool $publish): void
+    {
+        $installed = class_exists(WellKnownReader::class);
+        if (!$installed) {
+            require __DIR__ . '/Fixtures/ClientApi.php';
+            require __DIR__ . '/Fixtures/WireApi.php';
+        } elseif (!interface_exists(WireParser::class) || !class_exists(ResponseHeaderPolicy::class)) {
+            $this->expectException(InvalidConfigurationException::class);
+            $this->expectExceptionMessage('WireParser and ResponseHeaderPolicy');
+        }
+
+        $this->withApplication(__DIR__ . '/Fixtures/' . $fixture, static function (TestKernel $kernel, string $directory) use ($publish, $installed): void {
+            $kernel->boot();
+            $container = $kernel->getContainer();
+            $router = $container->get('router');
+            self::assertInstanceOf(RouterInterface::class, $router);
+            $router->getRouteCollection();
+            self::assertFalse($container->initialized('test.client'));
+            self::assertFalse($container->initialized('test.reader'));
+            $client = $container->get('test.client');
+            self::assertInstanceOf(ClientConsumer::class, $client);
+            self::assertSame($client->reader, $container->get('test.reader'));
+            self::assertNotSame($client->calendar, $client->contacts);
+            if ($installed) {
+                self::assertSame(ResultCode::TransportDisabled, $client->reader->read('security.txt', 'https://site.example')->transport);
+            }
+            $publications = $container->get('test.well_known');
+            self::assertInstanceOf(ConfiguredPublications::class, $publications);
+            self::assertCount($publish ? 1 : 0, $publications->staticPublications());
+            self::assertCount($publish ? 1 : 0, iterator_to_array($publications->httpRoutes()));
+            $response = $kernel->handle(Request::create('http://localhost:8080/.well-known/change-password'));
+            self::assertSame($publish ? 302 : 404, $response->getStatusCode());
+            self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
+        }, debug: false, environment: 'prod');
     }
 
     public function testStunKeyDispatch(): void

@@ -5,6 +5,10 @@ into core publication configuration and can serve configured HTTP endpoints
 through a Symfony route import. See the [0.2.0 release notes](docs/releases/0.2.0.md)
 and [changelog](CHANGELOG.md).
 
+The development version also offers [optional Client services](docs/client.md)
+for reading one resource at a time. They are disabled by default and work
+independently of publishing.
+
 Bundle 0.2.0 requires PHP `^8.3`, Core `^0.2.0` and Symfony
 `^6.4.51 || ^7.4.24 || ^8.1.12` on compatible PHP runtimes. If your project
 explicitly requires Core 0.1.x, [upgrade both packages together](docs/releases/0.2.0.md).

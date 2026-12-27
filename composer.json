@@ -27,7 +27,8 @@
         "symfony/yaml": "^6.4.51 || ^7.4.24 || ^8.1.12"
     },
     "suggest": {
-        "alianet/well-known-cli": "Provides the standalone well-known CLI for workflows outside Symfony."
+        "alianet/well-known-cli": "Provides the standalone well-known CLI for workflows outside Symfony.",
+        "alianet/well-known-client": "Provides optional reader and discovery services when well_known.client.enabled is true."
     },
     "autoload": {
         "psr-4": {
@@ -37,7 +38,11 @@
     "autoload-dev": {
         "psr-4": {
             "Alianet\\WellKnownBundle\\Tests\\": "tests/"
-        }
+        },
+        "exclude-from-classmap": [
+            "/tests/Fixtures/ClientApi.php",
+            "/tests/Fixtures/WireApi.php"
+        ]
     },
     "scripts": {
         "test": "phpunit",

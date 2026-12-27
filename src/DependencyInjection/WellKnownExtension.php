@@ -41,8 +41,11 @@ final class WellKnownExtension extends Extension
     /** @param array<array-key, mixed> $configs */
     public function load(array $configs, ContainerBuilder $container): void
     {
-        /** @var array{endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
+        /** @var array{client?: array{enabled: bool|string}, endpoints: array<string, array{enabled: bool, mode: string}>, hosts: array<string, array{endpoints: array<string, array{enabled: bool, mode: string}>}>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
+        ClientServices::registerIfEnabled($container, $config['client']['enabled'] ?? false);
+        unset($config['client']);
+
         foreach ([StunKeyHandler::class, CyclicTriggerHandler::class, CmpHandler::class, EstHandler::class, GenidHandler::class, PkiValidationHandler::class, NiHandler::class, OhttpGatewayHandler::class, HobaHandler::class, IdpProxyHandler::class, LookingGlassHandler::class, BrskiHandler::class, AppSpecificStore::class, AcmeChallengeStore::class] as $contract) {
             $container->registerForAutoconfiguration($contract)->addTag(self::SERVICE_TAG);
         }

@@ -25,6 +25,11 @@ final class Configuration implements ConfigurationInterface
     {
         $tree = new TreeBuilder('well_known');
         $root = $this->arrayRoot($tree->getRootNode());
+        $root->children()->arrayNode('client')->children()
+            ->booleanNode('enabled')
+            ->info('Register optional Client services at container build time.')
+            ->treatNullLike(false)
+            ->defaultFalse();
         $root->children()
             ->scalarNode('origin')
             ->validate()

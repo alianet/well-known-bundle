@@ -1,0 +1,12 @@
+services:
+    test.reader:
+        alias: Alianet\WellKnownClient\Reader\WellKnownReader
+        public: true
+    test.client:
+        class: Alianet\WellKnownBundle\Tests\Fixtures\ClientConsumer
+        autowire: true
+        public: true
+
+well_known:
+    client:
+        enabled: true

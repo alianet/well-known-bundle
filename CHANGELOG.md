@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add [optional Client services](docs/client.md) for Symfony. Enable them
+  with `well_known.client.enabled` to inject readers and discovery services
+  with or without a publication configuration.
+
 ## 0.2.0 — 2026-12-22
 
 **Upgrade requirement** — Bundle 0.2.0 requires Core `^0.2.0`. See the
