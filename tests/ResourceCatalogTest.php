@@ -35,6 +35,30 @@ use Symfony\Component\Yaml\Yaml;
 
 final class ResourceCatalogTest extends TestCase
 {
+    public function testSsfTenantRoute(): void
+    {
+        $id = 'ssf-configuration';
+        if (ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with SSF discovery.');
+        }
+        [$origin, $settings] = self::example($id);
+        $disabled = self::configure($origin, $id, $settings);
+        self::assertNull($disabled->createResolver()->resolve(new EndpointContext($origin, 'GET', '/.well-known/ssf-configuration')));
+        self::assertIsArray($settings['fields']);
+        $settings['fields']['issuer'] = $origin . '/Tenant/';
+        $settings['enabled'] = true;
+        $settings['mode'] = 'dynamic';
+        $publication = self::configure($origin, $id, $settings);
+        $path = '/.well-known/ssf-configuration/Tenant';
+        self::assertSame([['origin' => $origin, 'path' => $path]], iterator_to_array($publication->httpRoutes()));
+        $resolver = $publication->createResolver();
+        $get = $resolver->resolve(new EndpointContext($origin, 'GET', $path));
+        self::assertNotNull($get);
+        self::assertJsonStringEqualsJsonString(json_encode($settings['fields'], \JSON_THROW_ON_ERROR), $get->body);
+        self::assertNull($resolver->resolve(new EndpointContext($origin, 'GET', '/Tenant/.well-known/ssf-configuration')));
+        self::assertNull($resolver->resolve(new EndpointContext('https://other.example', 'GET', $path)));
+    }
+
     public function testUma2TenantRoute(): void
     {
         $id = 'uma2-configuration';
@@ -232,6 +256,7 @@ final class ResourceCatalogTest extends TestCase
         }
 
         $expected = match (true) {
+            ResourceCatalog::get('ssf-configuration') !== null => 60,
             ResourceCatalog::get('uma2-configuration') !== null => 59,
             ResourceCatalog::get('jwt-vc-issuer') !== null => 58,
             default => 57,
