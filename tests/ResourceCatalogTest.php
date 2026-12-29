@@ -35,6 +35,25 @@ use Symfony\Component\Yaml\Yaml;
 
 final class ResourceCatalogTest extends TestCase
 {
+    public function testGnapAsRsParity(): void
+    {
+        $id = 'gnap-as-rs';
+        if (ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with GNAP discovery support.');
+        }
+        [$origin, $settings] = self::example($id);
+        $context = new EndpointContext($origin, 'GET', '/.well-known/' . $id);
+        self::assertNull(self::configure($origin, $id, $settings)->createResolver()->resolve($context));
+        $settings['enabled'] = true;
+        $documents = self::configure($origin, $id, $settings)->staticPublications()[$origin]['documents'];
+        $file = PublicationPlan::fromConfiguration($documents, $origin)->files['.well-known/' . $id];
+        $settings['mode'] = 'dynamic';
+        $resolver = self::configure($origin, $id, $settings)->createResolver();
+        $response = $resolver->resolve($context);
+        self::assertNotNull($response);
+        self::assertSame($file->body, $response->body);
+    }
+
     public function testPrivateTokenIssuerDirectoryParity(): void
     {
         $id = 'private-token-issuer-directory';
@@ -297,6 +316,7 @@ final class ResourceCatalogTest extends TestCase
         }
 
         $expected = match (true) {
+            ResourceCatalog::get('gnap-as-rs') !== null => 65,
             ResourceCatalog::get('nfv-oauth-server-configuration') !== null => 64,
             ResourceCatalog::get('private-token-issuer-directory') !== null => 63,
             ResourceCatalog::get('openid-federation') !== null => 62,
