@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in [SD-JWT VC issuer metadata](docs/standards/jwt-vc-issuer.md) with inline or referenced public keys.
+
 - Add [optional Client services](docs/client.md) for Symfony. Enable them
   with `well_known.client.enabled` to inject readers and discovery services
   with or without a publication configuration.

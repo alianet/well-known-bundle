@@ -35,6 +35,25 @@ use Symfony\Component\Yaml\Yaml;
 
 final class ResourceCatalogTest extends TestCase
 {
+    public function testJwtVcTenantRoute(): void
+    {
+        $id = 'jwt-vc-issuer';
+        if (ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with JWT VC issuer metadata.');
+        }
+        $origin = 'https://example.com';
+        $fields = ['issuer' => $origin . '/tenant/', 'jwks_uri' => $origin . '/keys'];
+        $settings = ['enabled' => true, 'mode' => 'dynamic', 'fields' => $fields];
+        $publication = self::configure($origin, $id, $settings);
+        $path = '/.well-known/jwt-vc-issuer/tenant';
+        self::assertSame([['origin' => $origin, 'path' => $path]], iterator_to_array($publication->httpRoutes()));
+        $resolver = $publication->createResolver();
+        $get = $resolver->resolve(new EndpointContext($origin, 'GET', $path));
+        self::assertNotNull($get);
+        self::assertSame($fields, json_decode($get->body, true, flags: \JSON_THROW_ON_ERROR));
+        self::assertNull($resolver->resolve(new EndpointContext($origin, 'GET', $path . '/')));
+    }
+
     public function testUnsupportedManagedModesAreRejected(): void
     {
         foreach (ResourceCatalog::all() as $resource) {
@@ -190,7 +209,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(57, $count);
+        self::assertSame(ResourceCatalog::get('jwt-vc-issuer') === null ? 57 : 58, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
