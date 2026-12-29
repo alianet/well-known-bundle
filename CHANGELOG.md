@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [UMA 2.0 discovery](docs/standards/uma2-configuration.md) for static, dynamic and external publication.
+
 - Add opt-in [SD-JWT VC issuer metadata](docs/standards/jwt-vc-issuer.md) with inline or referenced public keys.
 
 - Add [optional Client services](docs/client.md) for Symfony. Enable them

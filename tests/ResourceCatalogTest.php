@@ -35,6 +35,28 @@ use Symfony\Component\Yaml\Yaml;
 
 final class ResourceCatalogTest extends TestCase
 {
+    public function testUma2TenantRoute(): void
+    {
+        $id = 'uma2-configuration';
+        if (ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with UMA discovery.');
+        }
+        [$origin, $settings] = self::example($id);
+        self::assertIsArray($settings['fields']);
+        $settings['fields']['issuer'] = $origin . '/Tenant/';
+        $settings['enabled'] = true;
+        $settings['mode'] = 'dynamic';
+        $publication = self::configure($origin, $id, $settings);
+        $path = '/Tenant/.well-known/uma2-configuration';
+        self::assertSame([['origin' => $origin, 'path' => $path]], iterator_to_array($publication->httpRoutes()));
+        $resolver = $publication->createResolver();
+        $get = $resolver->resolve(new EndpointContext($origin, 'GET', $path));
+        self::assertNotNull($get);
+        self::assertJsonStringEqualsJsonString(json_encode($settings['fields'], \JSON_THROW_ON_ERROR), $get->body);
+        self::assertNull($resolver->resolve(new EndpointContext($origin, 'GET', '/.well-known/uma2-configuration/Tenant')));
+        self::assertNull($resolver->resolve(new EndpointContext('https://other.example', 'GET', $path)));
+    }
+
     public function testJwtVcTenantRoute(): void
     {
         $id = 'jwt-vc-issuer';
@@ -209,7 +231,12 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        self::assertSame(ResourceCatalog::get('jwt-vc-issuer') === null ? 57 : 58, $count);
+        $expected = match (true) {
+            ResourceCatalog::get('uma2-configuration') !== null => 59,
+            ResourceCatalog::get('jwt-vc-issuer') !== null => 58,
+            default => 57,
+        };
+        self::assertSame($expected, $count);
     }
 
     /** @return array{string, array<string, mixed>} */
