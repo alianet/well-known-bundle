@@ -256,6 +256,7 @@ final class ResourceCatalogTest extends TestCase
         }
 
         $expected = match (true) {
+            ResourceCatalog::get('did-configuration.json') !== null => 61,
             ResourceCatalog::get('ssf-configuration') !== null => 60,
             ResourceCatalog::get('uma2-configuration') !== null => 59,
             ResourceCatalog::get('jwt-vc-issuer') !== null => 58,
