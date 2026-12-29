@@ -78,6 +78,28 @@ final class ResourceCatalogTest extends TestCase
         self::assertNull($resolver->resolve(new EndpointContext('https://other.example', 'GET', $path)));
     }
 
+    public function testNfvOAuthTenantRoute(): void
+    {
+        $id = 'nfv-oauth-server-configuration';
+        if (ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with NFV discovery.');
+        }
+        [$origin, $settings] = self::example($id);
+        self::assertIsArray($settings['fields']);
+        $settings['fields']['issuer'] = $origin . '/Tenant/';
+        $settings['enabled'] = true;
+        $settings['mode'] = 'dynamic';
+        $publication = self::configure($origin, $id, $settings);
+        $path = '/.well-known/nfv-oauth-server-configuration/Tenant';
+        self::assertSame([['origin' => $origin, 'path' => $path]], iterator_to_array($publication->httpRoutes()));
+        $resolver = $publication->createResolver();
+        $get = $resolver->resolve(new EndpointContext($origin, 'GET', $path));
+        self::assertNotNull($get);
+        self::assertJsonStringEqualsJsonString(json_encode($settings['fields'], \JSON_THROW_ON_ERROR), $get->body);
+        self::assertNull($resolver->resolve(new EndpointContext($origin, 'GET', '/Tenant/.well-known/nfv-oauth-server-configuration')));
+        self::assertNull($resolver->resolve(new EndpointContext('https://other.example', 'GET', $path)));
+    }
+
     public function testUma2TenantRoute(): void
     {
         $id = 'uma2-configuration';
@@ -275,6 +297,7 @@ final class ResourceCatalogTest extends TestCase
         }
 
         $expected = match (true) {
+            ResourceCatalog::get('nfv-oauth-server-configuration') !== null => 64,
             ResourceCatalog::get('private-token-issuer-directory') !== null => 63,
             ResourceCatalog::get('openid-federation') !== null => 62,
             ResourceCatalog::get('did-configuration.json') !== null => 61,

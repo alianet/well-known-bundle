@@ -73,6 +73,7 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 | `/.well-known/idp-proxy/{protocol}` | Application JavaScript for WebRTC identity providers. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/idp-proxy.md) |
 | `/.well-known/jwks.json` | Public JSON Web Key Set at a conventional path. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/jwks.json.md) |
 | `/.well-known/jwt-vc-issuer` | SD-JWT VC issuer metadata and public key discovery. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/jwt-vc-issuer.md) |
+| `/.well-known/nfv-oauth-server-configuration` | ETSI NFV OAuth server metadata. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/nfv-oauth-server-configuration.md) |
 | `/.well-known/ni/{algorithm}/{digest}` | Retrieval of public objects by digest. | L3 | C0 | Dynamic, Redirect, External | Route options | [Guide](docs/standards/ni.md) |
 | `/.well-known/nostr.json` | Nostr names, public keys and relay hints with browser CORS. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/nostr.json.md) |
 | `/.well-known/oauth-authorization-server` | OAuth authorization server metadata. | L2 | C0 | Static, Dynamic, External | Fields | [Guide](docs/standards/oauth-authorization-server.md) |

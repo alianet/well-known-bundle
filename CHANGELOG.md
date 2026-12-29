@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in [ETSI NFV OAuth server metadata](docs/standards/nfv-oauth-server-configuration.md).
+
 - Document and test static, dynamic and external publication of the [Privacy Pass issuer directory](docs/standards/private-token-issuer-directory.md).
 
 - Document and test static, dynamic and external OpenID Federation publication.
