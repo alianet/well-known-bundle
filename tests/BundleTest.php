@@ -101,7 +101,10 @@ final class BundleTest extends TestCase
             $container = $kernel->getContainer();
             $router = $container->get('router');
             self::assertInstanceOf(RouterInterface::class, $router);
-            $router->getRouteCollection();
+            self::assertInstanceOf(WarmableInterface::class, $router);
+            $router->warmUp($kernel->getCacheDir());
+            $routes = $router->getRouteCollection();
+            self::assertCount($publish ? 5 : 4, $routes);
             self::assertFalse($container->initialized('test.client'));
             self::assertFalse($container->initialized('test.reader'));
             $client = $container->get('test.client');
@@ -119,6 +122,32 @@ final class BundleTest extends TestCase
             self::assertSame($publish ? 302 : 404, $response->getStatusCode());
             self::assertDirectoryDoesNotExist($directory . '/public/.well-known');
         }, debug: false, environment: 'prod');
+    }
+
+    public function testClientDoesNotChangeOAuthPublication(): void
+    {
+        $options = [[], ['client' => ['enabled' => false]]];
+        if (class_exists(WellKnownReader::class) && interface_exists(WireParser::class)) {
+            $options[] = ['client' => ['enabled' => true]];
+        }
+
+        foreach ($options as $option) {
+            $static = $this->oauthPublication($option, 'static', 'books:read');
+            self::assertNotEmpty($static);
+            self::assertSame($static, $this->oauthPublication($option, 'dynamic', 'books:read'));
+            if (!interface_exists(WireParser::class)) {
+                continue;
+            }
+
+            foreach (['static', 'dynamic'] as $mode) {
+                try {
+                    $this->oauthPublication($option, $mode, 'books read');
+                    self::fail('Published an invalid scope.');
+                } catch (InvalidDocument $error) {
+                    self::assertSame('scopes_supported.0', $error->issue->path);
+                }
+            }
+        }
     }
 
     public function testStunKeyDispatch(): void
@@ -916,6 +945,43 @@ final class BundleTest extends TestCase
             Request::setTrustedProxies($previousProxies, $previousHeaders);
             Request::setTrustedHosts($previousHosts);
         }
+    }
+
+    /** @param array<string, mixed> $options */
+    private function oauthPublication(array $options, string $mode, string $scope): string
+    {
+        $origin = 'https://site.example';
+        $id = 'oauth-authorization-server';
+        $body = '';
+        $this->withApplication($options + [
+            'origin' => $origin,
+            'endpoints' => [$id => ['enabled' => true, 'mode' => $mode, 'fields' => [
+                'issuer' => $origin,
+                'authorization_endpoint' => $origin . '/authorize',
+                'token_endpoint' => $origin . '/token',
+                'response_types_supported' => ['code'],
+                'scopes_supported' => [$scope],
+            ]]],
+        ], static function (TestKernel $kernel) use ($mode, $origin, $id, &$body): void {
+            $kernel->boot();
+            $publisher = $kernel->getContainer()->get('test.well_known');
+            self::assertInstanceOf(ConfiguredPublications::class, $publisher);
+            $path = '.well-known/' . $id;
+            if ($mode === 'static') {
+                $documents = $publisher->staticPublications()[$origin]['documents'];
+                $body = PublicationPlan::fromConfiguration($documents, $origin)->files[$path]->body;
+                self::assertCount(0, iterator_to_array($publisher->httpRoutes()));
+                return;
+            }
+
+            self::assertCount(1, iterator_to_array($publisher->httpRoutes()));
+            $response = $kernel->handle(Request::create($origin . '/' . $path), catch: false);
+            self::assertSame(200, $response->getStatusCode());
+            $body = $response->getContent();
+            self::assertIsString($body);
+        }, debug: false, environment: 'prod');
+
+        return $body;
     }
 
     /**

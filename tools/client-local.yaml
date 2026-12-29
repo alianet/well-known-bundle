@@ -1,0 +1,17 @@
+imports:
+    - { resource: ../tests/Fixtures/client.yaml }
+
+services:
+    Alianet\WellKnownClient\Reader\WellKnownReader:
+        arguments:
+            $policy: '@local.policy'
+            $transport: '@local.network'
+    local.policy:
+        class: Alianet\WellKnownClient\Network\DestinationPolicy
+        factory: ['Alianet\WellKnownClient\Network\DestinationPolicy', local]
+        arguments:
+            - [{ host: marker.test, ip: 192.0.2.1, port: 8443 }]
+    local.network:
+        class: Alianet\WellKnownBundle\Tests\Integration\OfflineNetwork
+    Alianet\WellKnownClient\Network\BoundedDnsResolver:
+        arguments: ['@local.network']

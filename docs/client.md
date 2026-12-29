@@ -3,9 +3,15 @@
 The Symfony integration is available in the development version of the bundle.
 Publishing still works with Core 0.2.0 alone. The optional
 `alianet/well-known-client` package requires PHP cURL and a compatible build of
-`alianet/well-known` with `WireParser` and `ResponseHeaderPolicy`. Core 0.2.0
-lacks those APIs. Use matching development builds until compatible releases
-are available.
+`alianet/well-known`. Core 0.2.0 satisfies the current Composer constraint but
+lacks Wire. Use matching development builds until compatible releases are available.
+
+On opt-in the bundle checks for Wire parsers, context limits, opaque retention,
+response header policy and comparison (`HeaderRule::matchesValues()`), and
+JWKS assessment (`ParseResult::jwkSet()` and `JwkSetAssessment::keys()`).
+The presence of `WireParser` and `ResponseHeaderPolicy` alone is insufficient.
+These checks detect missing APIs. They cannot verify the behavior of an
+arbitrary combination of development revisions.
 
 ## Enable the services
 
@@ -95,6 +101,21 @@ cannot enforce the Client transport contract.
 Treat remote data as untrusted. Keep response bodies, URLs, headers and key
 material out of logs. Evaluate transport, HTTP, parsing, matching, freshness
 and trust separately. A parsed document does not establish identity.
+
+## Reading results and testing locally
+
+| Operation | Expected behavior with compatible development builds |
+| --- | --- |
+| Default public reader | Returns `TransportDisabled` before DNS or HTTP |
+| Local JWKS fetch | Use `Result\KeySelection::select()` with the requested ID and algorithm. Only assessed keys can be selected. Skipped keys can still cause an ID collision. |
+| Local Matrix client read | Inspect header issues even when `found()` is true. A missing recommended CORS token produces a warning. |
+
+For a development checkout with both real packages installed, run
+`vendor/bin/phpunit tools/ClientWireTest.php` separately from `composer test`.
+The explicit suite requires the Client and Wire. It uses a pinned local policy
+and in-memory HTTP and DNS implementations, and checks the default refusal
+separately. The ordinary suite also supports installations without the Client
+using isolated constructor doubles. No application configuration changes are required.
 
 ## Laravel integration contract
 

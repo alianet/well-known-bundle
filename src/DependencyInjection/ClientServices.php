@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Alianet\WellKnownBundle\DependencyInjection;
 
 use Alianet\WellKnown\Http\Route;
-use Alianet\WellKnown\Wire\ResponseHeaderPolicy;
-use Alianet\WellKnown\Wire\WireParser;
+use Alianet\WellKnown\Wire;
 use Alianet\WellKnownClient\Discovery\AtprotoDiscovery;
 use Alianet\WellKnownClient\Discovery\ChangePasswordDiscovery;
 use Alianet\WellKnownClient\Discovery\DavDiscovery;
@@ -41,8 +40,8 @@ final class ClientServices
         if (!class_exists(WellKnownReader::class)) {
             throw new InvalidConfigurationException('well_known.client.enabled requires alianet/well-known-client.');
         }
-        if (!interface_exists(WireParser::class) || !class_exists(ResponseHeaderPolicy::class)) {
-            throw new InvalidConfigurationException('The Client requires alianet/well-known with WireParser and ResponseHeaderPolicy.');
+        if (!self::supportsReaderApi()) {
+            throw new InvalidConfigurationException('The Client requires Core WireParser and ResponseHeaderPolicy with header comparison, parser limits and JWKS assessment.');
         }
 
         $dns = new Reference(BoundedDnsResolver::class);
@@ -67,5 +66,29 @@ final class ClientServices
             $container->register('well_known.client.' . $route->value, DavDiscovery::class)
                 ->setArguments([$reader, $dns, $route]);
         }
+    }
+
+    private static function supportsReaderApi(): bool
+    {
+        if (!interface_exists(Wire\WireParser::class) || !enum_exists(Wire\HeaderValueComparison::class)) {
+            return false;
+        }
+
+        foreach ([
+            Wire\ResponseHeaderPolicy::class => 'forStandard',
+            Wire\OpaqueFile::class => 'retain',
+            Wire\HeaderRule::class => 'matchesValues',
+            Wire\ParseResult::class => 'jwkSet',
+            Wire\JwkSetAssessment::class => 'keys',
+        ] as $class => $method) {
+            if (!method_exists($class, $method)) {
+                return false;
+            }
+        }
+
+        return class_exists(Wire\ParseLimits::class)
+            && property_exists(Wire\ParseContext::class, 'limits')
+            && class_exists(Wire\JsonDocumentParser::class)
+            && class_exists(Wire\TextParser::class);
     }
 }
