@@ -35,6 +35,25 @@ use Symfony\Component\Yaml\Yaml;
 
 final class ResourceCatalogTest extends TestCase
 {
+    public function testPrivateTokenIssuerDirectoryParity(): void
+    {
+        $id = 'private-token-issuer-directory';
+        if (ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with Privacy Pass directory support.');
+        }
+        [$origin, $settings] = self::example($id);
+        $context = new EndpointContext($origin, 'GET', '/.well-known/' . $id);
+        self::assertNull(self::configure($origin, $id, $settings)->createResolver()->resolve($context));
+        $settings['enabled'] = true;
+        $documents = self::configure($origin, $id, $settings)->staticPublications()[$origin]['documents'];
+        $file = PublicationPlan::fromConfiguration($documents, $origin)->files['.well-known/' . $id];
+        $settings['mode'] = 'dynamic';
+        $resolver = self::configure($origin, $id, $settings)->createResolver();
+        $response = $resolver->resolve($context);
+        self::assertNotNull($response);
+        self::assertSame($file->body, $response->body);
+    }
+
     public function testSsfTenantRoute(): void
     {
         $id = 'ssf-configuration';
@@ -256,6 +275,7 @@ final class ResourceCatalogTest extends TestCase
         }
 
         $expected = match (true) {
+            ResourceCatalog::get('private-token-issuer-directory') !== null => 63,
             ResourceCatalog::get('openid-federation') !== null => 62,
             ResourceCatalog::get('did-configuration.json') !== null => 61,
             ResourceCatalog::get('ssf-configuration') !== null => 60,

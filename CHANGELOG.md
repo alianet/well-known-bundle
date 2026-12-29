@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document and test static, dynamic and external publication of the [Privacy Pass issuer directory](docs/standards/private-token-issuer-directory.md).
+
 - Document and test static, dynamic and external OpenID Federation publication.
 
 - Add opt-in [DID Configuration](docs/standards/did-configuration.json.md) for domain linkage credentials.
