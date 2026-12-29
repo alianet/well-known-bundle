@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document and test static, dynamic and external OpenID Federation publication.
+
 - Add opt-in [DID Configuration](docs/standards/did-configuration.json.md) for domain linkage credentials.
 
 - Add opt-in [SSF 1.0 transmitter metadata](docs/standards/ssf-configuration.md).
