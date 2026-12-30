@@ -1,10 +1,9 @@
 # Optional Client services
 
-The Symfony integration is available in the development version of the bundle.
-Publishing still works with Core 0.2.0 alone. The optional
-`alianet/well-known-client` package requires PHP cURL and a compatible build of
-`alianet/well-known`. Core 0.2.0 satisfies the current Composer constraint but
-lacks Wire. Use matching development builds until compatible releases are available.
+The Client is private. Leave `well_known.client.enabled` disabled for public installations.
+Publishing works without the Client. The optional `alianet/well-known-client`
+package requires PHP cURL and a release compatible with Core 0.3.x. Client
+builds requiring Core ^0.2.0 cannot be installed alongside Bundle 0.3.0.
 
 On opt-in the bundle checks for Wire parsers, context limits, opaque retention,
 response header policy and comparison (`HeaderRule::matchesValues()`), and

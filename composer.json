@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
-        "alianet/well-known": "^0.2.0",
+        "alianet/well-known": "^0.3.0",
         "symfony/config": "^6.4.51 || ^7.4.24 || ^8.1.12",
         "symfony/console": "^6.4.51 || ^7.4.24 || ^8.1.12",
         "symfony/dependency-injection": "^6.4.51 || ^7.4.24 || ^8.1.12",
@@ -27,8 +27,7 @@
         "symfony/yaml": "^6.4.51 || ^7.4.24 || ^8.1.12"
     },
     "suggest": {
-        "alianet/well-known-cli": "Provides the standalone well-known CLI for workflows outside Symfony.",
-        "alianet/well-known-client": "Provides optional reader and discovery services when well_known.client.enabled is true."
+        "alianet/well-known-cli": "Provides the standalone well-known CLI for workflows outside Symfony."
     },
     "autoload": {
         "psr-4": {
@@ -61,7 +60,7 @@
     "prefer-stable": true,
     "archive": {
         "exclude": [
-            "/.github", "/docker", "/tests", "/tools", "/vendor",
+            "/.github", "/.idea", "/docker", "/docs/progress", "/tests", "/tools", "/vendor",
             "/.dockerignore", "/.gitattributes", "/.gitignore", "/.php-cs-fixer.cache",
             "/.php-cs-fixer.dist.php", "/.phpstan-cache", "/.phpunit.cache", "/composer.lock",
             "/phpcs.xml.dist", "/phpstan.neon.dist", "/phpunit.xml.dist"

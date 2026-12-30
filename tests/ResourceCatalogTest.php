@@ -26,22 +26,17 @@ use Alianet\WellKnownBundle\Tests\Fixtures\Onboarding;
 use Alianet\WellKnownBundle\Tests\Fixtures\PkiApplication;
 use Alianet\WellKnownBundle\Tests\Fixtures\ProfileProvider;
 use Alianet\WellKnownBundle\Tests\Fixtures\TriggerApplication;
-use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\Container;
-use Symfony\Component\Yaml\Yaml;
 
 final class ResourceCatalogTest extends TestCase
 {
     public function testGnapAsRsParity(): void
     {
         $id = 'gnap-as-rs';
-        if (ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with GNAP discovery support.');
-        }
-        [$origin, $settings] = self::example($id);
+        [$origin, $settings] = GuideExample::load($id);
         $context = new EndpointContext($origin, 'GET', '/.well-known/' . $id);
         self::assertNull(self::configure($origin, $id, $settings)->createResolver()->resolve($context));
         $settings['enabled'] = true;
@@ -57,10 +52,7 @@ final class ResourceCatalogTest extends TestCase
     public function testPrivateTokenIssuerDirectoryParity(): void
     {
         $id = 'private-token-issuer-directory';
-        if (ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with Privacy Pass directory support.');
-        }
-        [$origin, $settings] = self::example($id);
+        [$origin, $settings] = GuideExample::load($id);
         $context = new EndpointContext($origin, 'GET', '/.well-known/' . $id);
         self::assertNull(self::configure($origin, $id, $settings)->createResolver()->resolve($context));
         $settings['enabled'] = true;
@@ -76,10 +68,7 @@ final class ResourceCatalogTest extends TestCase
     public function testSsfTenantRoute(): void
     {
         $id = 'ssf-configuration';
-        if (ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with SSF discovery.');
-        }
-        [$origin, $settings] = self::example($id);
+        [$origin, $settings] = GuideExample::load($id);
         $disabled = self::configure($origin, $id, $settings);
         self::assertNull($disabled->createResolver()->resolve(new EndpointContext($origin, 'GET', '/.well-known/ssf-configuration')));
         self::assertIsArray($settings['fields']);
@@ -100,10 +89,7 @@ final class ResourceCatalogTest extends TestCase
     public function testNfvOAuthTenantRoute(): void
     {
         $id = 'nfv-oauth-server-configuration';
-        if (ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with NFV discovery.');
-        }
-        [$origin, $settings] = self::example($id);
+        [$origin, $settings] = GuideExample::load($id);
         self::assertIsArray($settings['fields']);
         $settings['fields']['issuer'] = $origin . '/Tenant/';
         $settings['enabled'] = true;
@@ -122,10 +108,7 @@ final class ResourceCatalogTest extends TestCase
     public function testUma2TenantRoute(): void
     {
         $id = 'uma2-configuration';
-        if (ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with UMA discovery.');
-        }
-        [$origin, $settings] = self::example($id);
+        [$origin, $settings] = GuideExample::load($id);
         self::assertIsArray($settings['fields']);
         $settings['fields']['issuer'] = $origin . '/Tenant/';
         $settings['enabled'] = true;
@@ -144,9 +127,6 @@ final class ResourceCatalogTest extends TestCase
     public function testJwtVcTenantRoute(): void
     {
         $id = 'jwt-vc-issuer';
-        if (ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with JWT VC issuer metadata.');
-        }
         $origin = 'https://example.com';
         $fields = ['issuer' => $origin . '/tenant/', 'jwks_uri' => $origin . '/keys'];
         $settings = ['enabled' => true, 'mode' => 'dynamic', 'fields' => $fields];
@@ -198,7 +178,7 @@ final class ResourceCatalogTest extends TestCase
             }
 
             ++$count;
-            [$origin, $settings] = self::example($id);
+            [$origin, $settings] = GuideExample::load($id);
             self::assertFalse($settings['enabled']);
             $settings['enabled'] = true;
             foreach (ValidationProfile::cases() as $profile) {
@@ -315,44 +295,7 @@ final class ResourceCatalogTest extends TestCase
             }
         }
 
-        $expected = match (true) {
-            ResourceCatalog::get('gnap-as-rs') !== null => 65,
-            ResourceCatalog::get('nfv-oauth-server-configuration') !== null => 64,
-            ResourceCatalog::get('private-token-issuer-directory') !== null => 63,
-            ResourceCatalog::get('openid-federation') !== null => 62,
-            ResourceCatalog::get('did-configuration.json') !== null => 61,
-            ResourceCatalog::get('ssf-configuration') !== null => 60,
-            ResourceCatalog::get('uma2-configuration') !== null => 59,
-            ResourceCatalog::get('jwt-vc-issuer') !== null => 58,
-            default => 57,
-        };
-        self::assertSame($expected, $count);
-    }
-
-    /** @return array{string, array<string, mixed>} */
-    private static function example(string $id): array
-    {
-        $guide = __DIR__ . '/../docs/standards/' . match (ResourceCatalog::get($id)?->registrationSuffix) {
-            'tpcd' => 'tpcd',
-            'tor-relay' => 'tor-relay',
-            default => str_replace('/', '-', $id),
-        } . '.md';
-        $contents = (string) file_get_contents($guide);
-        if (preg_match('/```yaml\n(.*?)```/s', $contents, $matches) !== 1) {
-            self::fail('Missing YAML example for ' . $id);
-        }
-        /** @var array{well_known: array{origin: string, endpoints: array<string, array<string, mixed>>}} $example */
-        $example = Yaml::parse($matches[1]);
-        $settings = $example['well_known']['endpoints'][$id];
-        if ($id === 'dnt-policy.txt') {
-            $settings['fields'] = ['content' => file_get_contents(__DIR__ . '/Fixtures/dnt-policy-1.0.txt')];
-        }
-        if ($id === 'security.txt' || $id === 'probing.txt') {
-            self::assertIsArray($settings['fields']);
-            $settings['fields']['expires'] = (new DateTimeImmutable('+30 days'))->format(\DATE_ATOM);
-        }
-
-        return [$example['well_known']['origin'], $settings];
+        self::assertSame(65, $count);
     }
 
     /** @param array<string, mixed> $settings */

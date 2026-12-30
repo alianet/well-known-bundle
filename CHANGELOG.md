@@ -1,25 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-30
 
-- Add opt-in [GNAP discovery for resource servers](docs/standards/gnap-as-rs.md).
+**Upgrade requirement** — Bundle 0.3.0 requires Core `^0.3.0`. PHP and Symfony
+requirements are unchanged. Core now rejects malformed `scopes_supported`
+entries in every validation profile. List each OAuth or OpenID Connect scope
+separately. See the [upgrade instructions](docs/releases/0.3.0.md).
 
-- Add opt-in [ETSI NFV OAuth server metadata](docs/standards/nfv-oauth-server-configuration.md).
+### Document publishing
 
-- Document and test static, dynamic and external publication of the [Privacy Pass issuer directory](docs/standards/private-token-issuer-directory.md).
+Eight new documents support static, dynamic and external publication.
+All are disabled by default.
 
-- Document and test static, dynamic and external OpenID Federation publication.
+- [GNAP discovery for resource servers](docs/standards/gnap-as-rs.md)
+- [ETSI NFV OAuth server metadata](docs/standards/nfv-oauth-server-configuration.md)
+- [Privacy Pass issuer directory](docs/standards/private-token-issuer-directory.md)
+- [OpenID Federation](docs/standards/openid-federation.md)
+- [DID Configuration](docs/standards/did-configuration.json.md) for domain linkage credentials
+- [SSF 1.0 transmitter metadata](docs/standards/ssf-configuration.md)
+- [UMA 2.0 discovery](docs/standards/uma2-configuration.md)
+- [SD-JWT VC issuer metadata](docs/standards/jwt-vc-issuer.md) with inline or referenced public keys
 
-- Add opt-in [DID Configuration](docs/standards/did-configuration.json.md) for domain linkage credentials.
+### Optional Client services
 
-- Add opt-in [SSF 1.0 transmitter metadata](docs/standards/ssf-configuration.md).
-- Add [UMA 2.0 discovery](docs/standards/uma2-configuration.md) for static, dynamic and external publication.
-
-- Add opt-in [SD-JWT VC issuer metadata](docs/standards/jwt-vc-issuer.md) with inline or referenced public keys.
-
-- Add [optional Client services](docs/client.md) for Symfony. Enable them
-  with `well_known.client.enabled` to inject readers and discovery services
+- The Client is private. Applications with a compatible private build can
+  enable `well_known.client.enabled` to inject [Client readers and discovery services](docs/client.md)
   with or without a publication configuration.
+- The bundle checks Core Wire API compatibility when enabling these services.
+  They require PHP cURL and a separately installed `alianet/well-known-client`
+  release compatible with Core 0.3.x.
 
 ## 0.2.0 — 2026-12-22
 

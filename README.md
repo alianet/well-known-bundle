@@ -2,16 +2,12 @@
 
 Symfony bundle for Alianet Well-Known. It normalizes application configuration
 into core publication configuration and can serve configured HTTP endpoints
-through a Symfony route import. See the [0.2.0 release notes](docs/releases/0.2.0.md)
+through a Symfony route import. See the [0.3.0 release notes](docs/releases/0.3.0.md)
 and [changelog](CHANGELOG.md).
 
-The development version also offers [optional Client services](docs/client.md)
-for reading one resource at a time. They are disabled by default and work
-independently of publishing.
-
-Bundle 0.2.0 requires PHP `^8.3`, Core `^0.2.0` and Symfony
+Bundle 0.3.0 requires PHP `^8.3`, Core `^0.3.0` and Symfony
 `^6.4.51 || ^7.4.24 || ^8.1.12` on compatible PHP runtimes. If your project
-explicitly requires Core 0.1.x, [upgrade both packages together](docs/releases/0.2.0.md).
+explicitly requires Core 0.2.x, [upgrade both packages together](docs/releases/0.3.0.md).
 Symfony FrameworkBundle is a runtime dependency for controller and routing integration.
 
 ## IANA coverage
@@ -164,14 +160,14 @@ Use `external` to leave ownership to your deployment. It creates no bundle route
 
 ## Installation without Flex
 
-Linux is the target platform for 0.2.0. CI runs PHP 8.3–8.6 with the lowest
+Linux is the target platform for 0.3.0. CI runs PHP 8.3–8.6 with the lowest
 and latest allowed dependencies. Symfony 8.1 and 8.2 require PHP 8.4 or later.
 Native Windows and macOS compatibility remains unverified.
 Automated Flex recipe installation is not available yet.
-Install the bundle with Composer. Core 0.2.x is installed as a dependency.
+Install the bundle with Composer. Core 0.3.x is installed as a dependency.
 
 ```sh
-composer require alianet/well-known-bundle:^0.2.0
+composer require alianet/well-known-bundle:^0.3.0
 ```
 
 Add the following entry to the array in `config/bundles.php`:
@@ -427,7 +423,7 @@ configuration. Use the manual instructions above to install today.
 Normal qualification uses `composer update`, `composer qa` and `composer audit`
 with released Core from Packagist. For explicit workspace development only, use
 a temporary Composer home with a path repository to `../well-known`, version
-`0.2.x-dev`, and a separate lock/vendor tree. This does not qualify a release.
+`0.3.x-dev`, and a separate lock/vendor tree. This does not qualify a release.
 
 ### Docker QA
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alianet\WellKnownBundle\Tests;
 
 use Alianet\WellKnown\Document\InvalidDocument;
+use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\EndpointContext;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Alianet\WellKnown\Wire\ResponseHeaderPolicy;
@@ -29,6 +30,45 @@ use Symfony\Component\Routing\RouterInterface;
 
 final class BundleTest extends TestCase
 {
+    /** @return iterable<string, array{Standard}> */
+    public static function documentStandards(): iterable
+    {
+        foreach (Standard::cases() as $standard) {
+            yield $standard->value => [$standard];
+        }
+    }
+
+    #[DataProvider('documentStandards')]
+    public function testDocumentThroughSymfony(Standard $standard): void
+    {
+        [$origin, $settings] = GuideExample::load($standard->value);
+        $settings['enabled'] = true;
+        $settings['mode'] = 'dynamic';
+        $this->withApplication([
+            'origin' => $origin,
+            'endpoints' => [$standard->value => $settings],
+        ], static function (TestKernel $kernel) use ($origin, $standard): void {
+            $url = $origin . $standard->path();
+            $response = $kernel->handle(Request::create($url));
+            self::assertSame(200, $response->getStatusCode());
+            $publications = $kernel->getContainer()->get('test.well_known');
+            self::assertInstanceOf(ConfiguredPublications::class, $publications);
+            $expected = $publications->createResolver()->resolve(new EndpointContext($origin, 'GET', $standard->path()));
+            self::assertNotNull($expected);
+            self::assertSame($expected->body, $response->getContent());
+            // Symfony prepares bare text responses with its default UTF-8 charset.
+            $type = $expected->headers['Content-Type'];
+            if ($type === ['text/plain']) {
+                $type = ['text/plain; charset=UTF-8'];
+            }
+            self::assertSame($type, $response->headers->all('Content-Type'));
+            self::assertSame($expected->headers['Access-Control-Allow-Origin'] ?? [], $response->headers->all('Access-Control-Allow-Origin'));
+            $head = $kernel->handle(Request::create($url, 'HEAD'));
+            self::assertSame(200, $head->getStatusCode());
+            self::assertSame('', $head->getContent());
+        });
+    }
+
     public function testTpcdOnlyServesTheRegisteredFile(): void
     {
         $body = '{"FirstPartyOptOutPercentage":0,"other":true}';
@@ -997,6 +1037,9 @@ final class BundleTest extends TestCase
         $filesystem = new Filesystem();
         $directory = sys_get_temp_dir() . '/well-known-bundle-' . bin2hex(random_bytes(12));
         $filesystem->mkdir($directory . '/public');
+        // A debug kernel can export verbosity to subsequent isolated PHPUnit processes.
+        $restoreVerbosity = !isset($_ENV['SHELL_VERBOSITY']) && !isset($_SERVER['SHELL_VERBOSITY']);
+        $verbosity = getenv('SHELL_VERBOSITY');
         $kernel = new TestKernel($directory, $configuration, $debug, $environment);
         $previousHandler = set_exception_handler(null);
         restore_exception_handler();
@@ -1005,6 +1048,12 @@ final class BundleTest extends TestCase
             $test($kernel, $directory);
         } finally {
             $kernel->shutdown();
+            if ($restoreVerbosity) {
+                unset($_ENV['SHELL_VERBOSITY'], $_SERVER['SHELL_VERBOSITY']);
+                if (\function_exists('putenv')) {
+                    putenv($verbosity === false ? 'SHELL_VERBOSITY' : 'SHELL_VERBOSITY=' . $verbosity);
+                }
+            }
             // Some FrameworkBundle versions register a process-wide exception handler on boot.
             $currentHandler = set_exception_handler(null);
             restore_exception_handler();
